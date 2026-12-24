@@ -1,0 +1,16 @@
+# 修正報告と図
+
+| Version | 報告 | 図 |
+|---|---|---|
+| 18 | [学習モードと、S状結腸間膜の内側アプローチ](reports/修正報告_学習モードと内側アプローチ_v18.md) | [学習モードの画面](figures/LAP_VIEW_v18_学習モードの画面.png)、[代表的な視野](figures/LAP_VIEW_v18_代表的な視野.png)、[Version 17 との比較](figures/LAP_VIEW_v18_比較_v17とv18.png) |
+| 17 | [骨盤腔の作り直しと、手術で重要な視野の展開](reports/修正報告_骨盤腔と視野の展開_v17.md) | [代表的な視野](figures/LAP_VIEW_v17_代表的な視野.png)、[Version 16 との比較](figures/LAP_VIEW_v17_比較_v16とv17.png) |
+| 15・16 | [胆嚢の挙上と Calot 三角、虫垂間膜の展開](reports/修正報告_胆嚢挙上と虫垂間膜_v16.md) | |
+| 14 | [Blender による腹腔臓器モデルの詳細化](reports/修正報告_Blender詳細化_v14.md) | |
+| 13 | [臓器の輪郭、画面の彩度、肝臓の色](reports/修正報告_輪郭と彩度_v13.md) | |
+| 12 | [自動露出、結腸ひもの隙間の修正](reports/修正報告_露出と結腸ひも_v12.md) | |
+| 11 | [腹腔臓器の色と表面の質感](reports/修正報告_腹腔臓器の質感_v11.md) | |
+| 10 | [胸腔鏡の肺の圧排](reports/修正報告_胸腔鏡_肺の圧排_v10.md) | |
+
+報告は、それぞれの版を公開した時点の記録である。後の版で訂正した内容は、Version 18 の報告の「Version 17 までの公開版にあった誤り」にまとめた。
+
+`LAP_VIEW_v18_比較_v17とv18.png` の右端の列にある Version 17 の腎臓は、Lissie Cowley 作のモデル（[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.ja)）を描いたものである。Version 18 では BodyParts3D のモデルに差し替えた。
