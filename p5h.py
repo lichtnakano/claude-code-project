@@ -49,6 +49,8 @@ body.learn.running #mission{display:block}body.learn #btnList,body.learn #btnAtl
 #mission .t{font-size:16.5px;font-weight:900;line-height:1.5;margin:5px 0 3px}#mission .t em{font-style:normal;margin-right:6px}#mission .ok{color:var(--ok)}#mission .ng{color:var(--bad)}
 #mission .d p{margin:6px 0;color:#e2e5f0}#mission .d p b{color:#fff}#mission .why b:first-child,#mission .cau b:first-child{display:inline-block;font-size:11px;line-height:1.6;padding:0 8px;border-radius:999px;margin-right:7px}
 #mission .why b:first-child{background:#1f3a63;color:#c5e3ff}#mission .cau b:first-child{background:#63301c;color:#ffd5bd}#mission .d .ex{border-left:3px solid var(--accent-2);padding-left:10px}#mission sup,#learn sup,#result sup{font-size:9.5px;color:var(--accent-2);line-height:0}
+#mission .cv{display:grid;gap:5px;margin:7px 0}#mission .cv button{font:inherit;line-height:1.5;text-align:left;color:#fff;background:var(--card2);border:1px solid #3a3f5c;border-radius:9px;padding:5px 9px;cursor:pointer;display:flex;gap:8px;align-items:flex-start}
+#mission .cv i{flex:none;width:15px;height:15px;margin-top:2.5px;border:1.5px solid var(--accent-2);border-radius:4px}#mission .cv .ok{border-color:var(--ok);background:#11321f}#mission .cv .ok i{border-color:var(--ok);background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.7 9.6 3.6' fill='none' stroke='%230b1a10' stroke-width='2'/%3E%3C/svg%3E")}.lab.hot{background:#fde047;color:#14151f;z-index:2}
 #mission .h{color:var(--warn);font-size:12.5px;line-height:1.7}#mission .h b{margin-right:5px}
 #qopts{display:none;grid-template-columns:1fr;gap:6px;margin:8px 0 2px}#qopts.on{display:grid}
 #qopts button{font:inherit;font-size:13.5px;font-weight:700;line-height:1.5;text-align:left;color:#fff;background:var(--card2);border:1px solid #3a3f5c;border-radius:10px;padding:8px 11px;cursor:pointer;display:flex;gap:9px;align-items:baseline}
@@ -58,6 +60,9 @@ body.learn.running #mission{display:block}body.learn #btnList,body.learn #btnAtl
 @media(max-width:480px){#mission .dots{display:none}}
 body.touch #mission{left:calc(8px + env(safe-area-inset-left));bottom:auto;top:calc(8px + env(safe-area-inset-top));width:min(350px,42vw);max-height:calc(100vh - 20px);padding:8px 11px 10px;font-size:12.5px;line-height:1.65;border-radius:13px}
 body.touch #mission .t{font-size:14.5px;margin:3px 0 1px}body.touch #qopts button{padding:9px 10px;font-size:13px}body.touch #mission .b button{padding:9px 14px}body.touch #lnMore{display:block}
+body.touch #mission .cv button{padding:8px 9px}body.touch.learn.running #mission.tpl{display:flex;flex-direction:column;overflow:hidden}body.touch #mission.tpl>*{flex:none}body.touch #mission.tpl .dots{display:none}body.touch #mission.tpl .d{flex:0 1 auto;min-height:0;overflow-y:auto}
+body.touch #mission.tpl .d.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 15px),transparent);mask-image:linear-gradient(#000 calc(100% - 15px),transparent)}
+@media (orientation:landscape) and (max-height:500px){body.touch #mission .cv{gap:4px;margin:4px 0}body.touch #mission .cv button{padding:6px 9px}}
 body.touch #mission.mini .d{display:none}body.touch #mission.mini.open .d{display:block}body.touch #mission:not(.mini) #lnMore{display:none}
 body.touch.learn #inset{bottom:calc(10px + env(safe-area-inset-bottom))}body.touch.learn #dial{bottom:calc(130px + env(safe-area-inset-bottom))}
 @media (orientation:landscape){body.touch.learn #hudTR{max-width:calc(100vw - min(350px,42vw) - 32px - env(safe-area-inset-left))}}

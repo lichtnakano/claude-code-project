@@ -2,6 +2,7 @@
 
 | Version | 報告 | 図 |
 |---|---|---|
+| 19 | [胆嚢摘出術と TAPP の術式ガイドの統一](reports/修正報告_術式解説の統一_v19.md) | [ガイドの 12 段階](figures/LAP_VIEW_v19_代表的な視野.png)、[Version 18 との比較](figures/LAP_VIEW_v19_比較_v18とv19.png) |
 | 18 | [学習モードと、S状結腸間膜の内側アプローチ](reports/修正報告_学習モードと内側アプローチ_v18.md) | [学習モードの画面](figures/LAP_VIEW_v18_学習モードの画面.png)、[代表的な視野](figures/LAP_VIEW_v18_代表的な視野.png)、[Version 17 との比較](figures/LAP_VIEW_v18_比較_v17とv18.png) |
 | 17 | [骨盤腔の作り直しと、手術で重要な視野の展開](reports/修正報告_骨盤腔と視野の展開_v17.md) | [代表的な視野](figures/LAP_VIEW_v17_代表的な視野.png)、[Version 16 との比較](figures/LAP_VIEW_v17_比較_v16とv17.png) |
 | 15・16 | [胆嚢の挙上と Calot 三角、虫垂間膜の展開](reports/修正報告_胆嚢挙上と虫垂間膜_v16.md) | |

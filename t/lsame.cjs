@@ -1,0 +1,9 @@
+// 学習データ（lessons.js）を前の版と照合し、変えていないはずの部分が同じであることを確かめる：node lsame.cjs 前の版の lessons.js 変えた科目,科目
+// 例：git show 版:lessons.js > /tmp/a.js; node lsame.cjs /tmp/a.js chole,tapp
+const fs = require('fs');
+const load = (f) => { const s = fs.readFileSync(f, 'utf8'), own = [...s.matchAll(/^(?:const|let|var) ([A-Za-z0-9_$]+)/gm)].map((m) => m[1]), used = [...new Set(s.match(/\b[A-Z][A-Z0-9_]+\b/g))].filter((k) => !own.includes(k) && !new RegExp('\\b' + k + ' = ').test(s)), G = used.filter((k) => new RegExp('Object\\.assign\\(' + k + '\\b|\\.\\.\\.' + k + '\\b|\\b' + k + '[.\\[]').test(s)); const D = {}; return { DESC: D, ...new Function(...G, s + '\n;return { REFS, COURSES, FIELDS };')(...G.map((k) => (k === 'DESC' ? D : {}))) }; };      // 構造の説明は、本体の DESC へ書き足す形なので、空の入れ物を渡して受け取る
+const J = (x) => JSON.stringify(x, (k, v) => (v instanceof RegExp || typeof v === 'function' ? String(v) : v)), A = load(process.argv[2]), B = load(__dirname + '/../lessons.js'), ch = process.argv[3].split(','), by = (X, id) => X.COURSES.find((c) => c.id === id), bad = [], ok = [];
+const eq = (n, a, b) => (J(a) === J(b) ? ok : bad).push(n);
+for (const c of A.COURSES) { const d = by(B, c.id); if (!d) { bad.push(c.id + ' がない'); continue; } if (!ch.includes(c.id)) eq(`科目 ${c.id}`, c, d); else { eq(`${c.id} 実践課題`, c.p, d.p); eq(`${c.id} 既存の確認問題 ${c.q.length} 問`, c.q, d.q.slice(0, c.q.length)); eq(`${c.id} 開始位置と性別`, [c.from, c.sex], [d.from, d.sex]); } }
+eq(`文献 1〜${A.REFS.length}`, A.REFS, B.REFS.slice(0, A.REFS.length)); eq(`構造あてクイズの設定 ${A.FIELDS.length} 組`, A.FIELDS, B.FIELDS); eq(`構造の説明 ${Object.keys(A.DESC).length} 件`, A.DESC, B.DESC); if (!Object.keys(A.DESC).length) bad.push('構造の説明を読めない');
+eq('科目の並び', A.COURSES.map((c) => c.id), B.COURSES.map((c) => c.id)); console.log('同じ：' + ok.join('、')); console.log('違う：' + (bad.join('、') || 'なし')); process.exit(bad.length ? 1 : 0);

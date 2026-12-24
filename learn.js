@@ -3,7 +3,7 @@
    act：体位や操作を選んで、その結果を見る　ask：選択式の問題　do：操作そのものの練習　quiz：構造あて
    成績は、所要時間・先端の移動距離・レンズの接触回数と、ヒントやお手本を使ったかどうかだけを記録する（合否や点数の基準は設けない） */
 const LN = { on: false, c: null, part: '', S: [], i: -1, s: null, R: [], ok: 0, hold: 0, t: 0, path: 0, c0: 0, hint: 0, demo: 0, miss: 0, dm: null, turn: 0, rot: 0, ph: 0, q: 0, in: 0, d: 0, msg: '', used: [], shuffle: null };
-const PARTN = { g: '解説つきガイド', p: '実践課題', q: '確認問題', z: '構造あてクイズ', w: '間違えた問題' }, HOLD = 1.2;
+const PARTN = { g: '解説つきガイド', p: '実践課題', q: '確認問題', z: '構造あてクイズ', w: '間違えた問題' }, HOLD = 1.2, PH = ['体位と視野', '目印', '危険領域', 'critical view', '変異と出血', '深部と対応'];      // PH：術式のガイド（tpl）に共通の 6 段階
 const REC = { k: 'lapview.learn.v1', ok: true, d: { g: {}, p: {}, q: {}, z: {}, w: {} } };
 try { const a = JSON.parse(localStorage.getItem(REC.k) || 'null'); if (a && a.g && a.w) Object.assign(REC.d, a); } catch { REC.ok = false; }
 const recSave = () => { try { localStorage.setItem(REC.k, JSON.stringify(REC.d)); } catch { REC.ok = false; } };
@@ -56,9 +56,10 @@ function lnAim(T) {
 const LQ = (q) => $('mission').querySelector(q);
 function lnCard() {
   const s = LN.s, m = $('mission'), n = LN.S.length, T = s.ty, done = LN.ok, ex = done && s.x;
-  LQ('.no').textContent = `${LN.c.n} · ${PARTN[LN.part]}　${LN.i + 1}/${n}`;
+  LQ('.no').textContent = `${LN.c.n} · ${LN.c.tpl && LN.part === 'g' ? PH[LN.i] : PARTN[LN.part]}　${LN.i + 1}/${n}`;
   LQ('.t').innerHTML = (done && T !== 'see' ? (LN.ok === 1 ? '<em class="ok">✓</em>' : LN.ok === 2 ? '<em class="ng">×</em>' : '') : '') + esc(s.t || s.q || '');
-  LQ('.d').innerHTML = ((s.q && s.t ? `<p>${s.q}</p>` : '') + (s.d && !ex ? `<p>${s.d}</p>` : '') + (T === 'see' ? [['why', 'なぜ', s.w], ['cau', '注意', s.c]].filter((q) => q[2]).map((q) => `<p class="${q[0]}"><b>${q[1]}</b>${q[2]}</p>`).join('') : '') + (ex ? `<p class="ex">${s.x}</p>` : '')).replace(/<sup>/g, '&#8288;<sup>');      // 文献番号だけが次の行へ落ちないようにする
+  LQ('.d').innerHTML = ((s.q && s.t ? `<p>${s.q}</p>` : '') + (s.d && !ex ? `<p>${s.d}</p>` : '') + (s.cv ? `<div class="cv">${s.cv.map((q, i) => `<button data-i="${i}" aria-pressed="false"><i></i><span>${q.n}</span></button>`).join('')}</div>` : '') + (T === 'see' ? [['why', 'なぜ', s.w], ['cau', '注意', s.c]].filter((q) => q[2]).map((q) => `<p class="${q[0]}"><b>${q[1]}</b>${q[2]}</p>`).join('') : '') + (ex ? `<p class="ex">${s.x}</p>` : '')).replace(/<sup>/g, '&#8288;<sup>');      // 文献番号だけが次の行へ落ちないようにする
+  LQ('.d').querySelectorAll('.cv button').forEach((b, i) => { b.onclick = () => lnCv(i); });
   LQ('.h').innerHTML = LN.note || '';
   const op = $('qopts'); op.innerHTML = '';
   if (T === 'ask' || T === 'act' || T === 'quiz') (s.O || []).forEach((o, i) => { const b = document.createElement('button'); b.innerHTML = `<i>${i + 1}</i>${esc(o.n)}`; b.dataset.i = i; if (LN.pk && LN.pk.includes(i)) b.className = o.ok ? 'ok' : 'ng'; else if (done && o.ok) b.className = 'ok'; b.disabled = !!done && T !== 'act'; b.onclick = () => lnAnswer(i); op.appendChild(b); });
@@ -69,7 +70,32 @@ function lnCard() {
   if (done || T === 'see') add('lnNext', LN.i + 1 < n ? '次へ' : '結果を見る', () => lnNext(), 1); else if (T !== 'quiz' || s.O || s.T) add('lnSkip', 'とばす', () => { LN.ok = 4; lnNext(); });
   const bx = LQ('.b'); bx.innerHTML = ''; for (const [id, t, f, p] of B) { const b = document.createElement('button'); b.id = id; b.textContent = t; if (p) b.className = 'p'; b.onclick = f; bx.appendChild(b); }
   const dt = LQ('.dots'); dt.innerHTML = n <= 24 ? LN.S.map((_, i) => `<i class="${i === LN.i ? 'cur' : LN.R[i] ? (LN.R[i].ok === 1 && !LN.R[i].demo ? 'on' : 'part') : ''}"></i>`).join('') : '';
-  m.classList.toggle('mini', !done && (T === 'aim' || T === 'pick' || T === 'do')); m.scrollTop = 0; DP.k = '';
+  m.classList.toggle('mini', !done && (T === 'aim' || T === 'pick' || T === 'do')); m.classList.toggle('tpl', !!(LN.c.tpl && LN.part === 'g')); m.scrollTop = LQ('.d').scrollTop = 0; lnFade(); DP.k = '';
+}
+const lnFade = () => { const d = LQ('.d'); d.classList.toggle('more', d.scrollHeight - d.clientHeight - d.scrollTop > 6); };      // スマホの術式ガイドは本文だけを縦に送る。続きがあるときは下端を薄くする
+/* critical view の確認項目（s.cv）：押すと確認済みの印を付け、その所見にあたる構造を光らせ、名札の色を変える。押した数は「次へ」の条件にも、記録にもしない */
+function lnCv(i) {
+  const q = LN.s.cv[i]; if (!q) return; LN.cv.add(i); Object.assign(LN, { ch: q.k, cq: q.k, cw: 0, cm: 0, cf: 0, sp: null }); if (!HK.labKeep || !q.k.every(lnShown)) { HK.labKeep = null; HK.labTop = q.k; }      // その行の名札がすべて出ていれば、置き方は変えない
+  LQ('.d').querySelectorAll('.cv button').forEach((b, j) => { b.classList.toggle('ok', LN.cv.has(j)); b.setAttribute('aria-pressed', LN.cv.has(j)); });
+}
+const lnShown = (k) => !!labelEls[k] && labelEls[k].style.display !== 'none';
+function lnCvStep(dt) {
+  if (LN.ch) for (const k in labelEls) labelEls[k].classList.toggle('hot', LN.ch.includes(k));
+  const K = LN.cq; if (!K) return; if (mouseDrag || tp.size || keys.size) LN.cf = 2;      // 押したあとで利用者が動かしはじめたら、自動では視野を変えない
+  if (LK.v || LK.wait) return;
+  if (Math.abs(S.yaw - S.ty) + Math.abs(S.pitch - S.tp) + Math.abs(S.depth - S.td) + Math.abs(S.phi - S.tphi) > 0.02 && (LN.cm += dt) < 3) { LN.cw = 0; return; }      // 動いている間は、名札が出ていてもこのあと画面から外れるかもしれない。止まってから判定する
+  const on = K.filter(lnShown).length, o = lnCvOff(); if (LN.cf < 2 && (!on || (on < K.length && !LN.cf && (o.far || o.off > 0.02)))) {      // 利用者が視野を動かしたあとで一部でも出ていないときと、段階の視野で 1 つも出ていないとき
+    if ((LN.cw += dt) < 0.45 || LN.lt > -0.4) return; if (lnCvMove(K, o)) return; }
+  LN.cq = null; const Q = labList().filter((L) => K.includes(L.k)), T = Q.map(lnKeyT), n = T.findIndex((t) => !t.k); hiT({ k: T.flatMap((t) => t.k || []) });
+  if (n >= 0) { const e = labelEls[Q[n].k], q = (e && e._p) || Q[n].p; LN.sp = q ? q.clone() : null; }      // 単独の形がない領域（Calot三角・胆嚢板）は、位置を輪で示す
+}
+const lnWr = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+function lnCvOff() { const V = lnView(viewRef(LN.s.go)), dy = lnWr(V.yaw - S.yaw), off = Math.abs(dy) + Math.abs(V.pitch - S.pitch); return { V, dy, off, far: S.ob !== obOf(LN.i) || S.port !== V.port || Math.abs(S.td - V.depth) > 0.3 || Math.abs(lnWr(V.phi - S.tphi)) > 0.05 || off > 0.6 }; }      // 段階の視野からのずれ
+function lnCvMove(K, { V, dy, off, far }) {               // はじめに段階の視野へ戻し、それでも 1 つも出なければ、その構造が中央へ来るように向きを変える
+  LN.cw = LN.cm = 0;
+  if (!LN.cf) { LN.cf = 1; if (far) { S.ob = obOf(LN.i); syncBar(); flyTo(V); return true; } if (off > 0.02) { S.ty = S.yaw + dy; S.tp = V.pitch; return true; } }
+  LN.cf = 2; const T = labList().filter((L) => K.includes(L.k)).map((L) => L.p || (L.alt && L.alt()[0])).find(Boolean); if (!T) return false;
+  const a = aimAt(W.ports[S.port].p, T, S.depth, S.ob, S.phi); S.ty = S.yaw + lnWr(a.yaw - S.yaw); S.tp = a.pitch; return true;
 }
 const setRing = (f, far) => { $('xhp').style.strokeDashoffset = 226 * (1 - f); $('xh').classList.toggle('far', !!far); };
 
@@ -78,17 +104,24 @@ const port0 = () => { const P = W.ports[0]; return { port: 0, yaw: P.yaw, pitch:
 const viewRef = (g) => (typeof g === 'string' ? VIEWS.find((v) => v.n === g) || { v: port0() } : g);
 /* 段階ごとの斜視の角度。書いていない段階は、前の段階の角度を引き継ぐ（お手本の視野は、この角度を前提に求めてある）。はじめは 30° */
 const obOf = (i) => { for (; i >= 0; i--) { const s = LN.S[i], V = s.go && viewRef(s.go); if (s.ob !== undefined || V) return s.ob ?? V.ob ?? Math.PI / 6; } return Math.PI / 6; };
+/* 段階の視野。スマホの術式ガイドでは、カードに隠れずに名札が多く出るように別に解いた視野（LV のキーの末尾：縦 P・横 L）を使う */
+const lnView = (V) => { const pt = innerHeight > innerWidth, q = LN.part === 'g' && document.body.classList.contains('touch') && (pt || innerHeight < 500) && LV[`${LN.c.id}.g${LN.i}${pt ? 'P' : 'L'}`]; return { port: 0, phi: 0, ...(q ? { port: q[0], yaw: q[1], pitch: q[2], depth: q[3], phi: q[4] } : V.v) }; };
 function lnGo(i) {
-  const s = LN.S[i]; LN.i = i; LN.s = s; HK.labPt = null; Object.assign(LN, { lt: 0, ok: 0, hold: 0, t: 0, path: 0, turn: 0, rot: 0, hint: 0, demo: 0, miss: 0, dm: null, in: 0, msg: '', note: '', pk: null, c0: S.contact, q: 0 });
+  const s = LN.S[i]; LN.i = i; LN.s = s; HK.labPt = HK.labTop = HK.labKeep = null; Object.assign(LN, { lt: 0, lr: 0, gr: null, ok: 0, hold: 0, t: 0, path: 0, turn: 0, rot: 0, hint: 0, demo: 0, miss: 0, dm: null, in: 0, msg: '', note: '', pk: null, sp: null, cv: new Set(), ch: null, cq: null, cw: 0, cf: 0, c0: S.contact, q: 0 });
   HK.names = s.nm ?? (s.ty === 'see' || s.ty === 'do' || s.ty === 'act'); HK.lock = null; HK.axm = !!s.axm; $('spot').style.display = 'none'; $('xh').classList.remove('hint');
   const V = s.go && viewRef(s.go), st = s.st || (V && V.st); lookCancel();
-  if (W.kind === 'abd') { if (st) applyState(st); if (s.tri !== undefined && PEL.tri !== s.tri) setTri(s.tri, true); } else if (s.lung !== undefined) setLungPos(s.lung, true);
+  if (W.kind === 'abd') { if (st) applyState(st); if (s.tri !== undefined && PEL.tri !== s.tri) setTri(s.tri, true); setR4U(!!s.r4u, V && V.v && lnView(V)); } else if (s.lung !== undefined) setLungPos(s.lung, true);
   S.ob = obOf(i);
-  if (V && V.v) flyTo({ port: 0, phi: 0, ...V.v }); else if (s.from) flyTo({ port: 0, phi: 0, ...(s.from === 'port0' ? port0() : s.from) });
+  LN.vw = V && V.v ? lnView(V) : null; if (LN.vw) flyTo(LN.vw); else if (s.from) flyTo({ port: 0, phi: 0, ...(s.from === 'port0' ? port0() : s.from) });
   if (W.kind === 'abd') { setHDClear(!!s.clear); const c = $('plClear'); if (c) c.checked = !!s.clear; } HK.lab = s.lab || null; showLabels = !!s.lab; LAUTO = false; if (!s.lab) drawLabels(); else for (const k in labelEls) { labelEls[k].remove(); delete labelEls[k]; }
   if ((s.ty === 'ask' || s.ty === 'act') && !s.O) s.O = s.ty === 'ask' && !s.fix ? mixUp(s.o.map((n, j) => ({ n, ok: j === 0 }))) : s.o.map((o) => (typeof o === 'string' ? { n: o } : o));
   if (s.ty === 'quiz') { s.O = s.T = null; s.t = '構造を選んでいます…'; s.q = ''; }
   document.body.style.setProperty('--rf', ringF().toFixed(3)); setRing(0); syncBar(); lnCard(); if (s.lock) LN.lk = 1; else LN.lk = 0;
+}
+/* スマートフォンの向きを変えると、カードの置き場所と、段階のお手本の視野（縦・横）が変わる。スコープを段階の視野から動かしていなければ、新しい向きの視野へ移し、名札を置き直す */
+function lnTurn() {
+  if (!LN.on) return; lnFade(); const s = LN.s, o = LN.vw; if (!s || !s.lab || !LN.c.tpl || !o) return; LN.lt = LN.lr = 0; const n = lnView(viewRef(s.go)); if (Object.keys(n).every((k) => n[k] === o[k])) return;
+  LN.vw = n; if (LK.v || LK.wait || (S.port === o.port && Math.abs(lnWr(o.yaw - S.yaw)) + Math.abs(o.pitch - S.pitch) < 0.02 && Math.abs(S.td - o.depth) < 0.3)) { if (s.r4u) setR4U(true, n); S.ob = obOf(LN.i); syncBar(); flyTo(n); }
 }
 function lnNext(first) {
   if (first !== true && LN.s) { const s = LN.s; if (s.ty !== 'see' || LN.part === 'g') LN.R[LN.i] = { ty: s.ty, n: s.sn || s.t || s.q, ok: LN.ok || 1, t: LN.t, path: LN.path, c: S.contact - LN.c0, hint: LN.hint, demo: LN.demo, miss: LN.miss, id: s.id, ans: s.ty === 'ask' ? s.o[0] : s.an, x: s.x }; }
@@ -181,21 +214,45 @@ function lnQuizMake() {
 }
 
 /* ガイドの名前のうち、決めておいた点からは出せなかったものを、いま見えている面の上の点に付ける（一部だけ見えている膜や、ほかの臓器に大半を隠された構造のため） */
+const lnSig = () => [S.port, S.yaw, S.pitch, S.depth, S.phi, S.ob, innerWidth, innerHeight, $('mission').offsetHeight];      // 名札の置き方が変わる条件：視野、画面、カードの大きさ
 function lnLabFix() {
-  const K = LN.s.lab, miss = labList().filter((L) => K.includes(L.k) && (!labelEls[L.k] || labelEls[L.k].style.display === 'none')); if (!miss.length) return; const T = miss.map(lnKeyT), G = miss.map(() => []), O = lnObjs(), st = Math.max(15, innerHeight / 36);
-  for (let y = 40; y < innerHeight - 40; y += st) for (let x = 40; x < innerWidth - 40; x += st) { if (labPut.some((q) => q.ui && Math.abs(q.x - x) < q.w / 2 + 6 && Math.abs(q.y - y) < q.h / 2 + 6)) continue; const h = hitAt(x, y, O); if (!h) continue; const w = whatIs(h); T.forEach((t, i) => { if (isT(w, t)) G[i].push({ x, y, p: h.point.clone() }); }); }
-  const dots = labPut.filter((q) => q.dot).map((q) => [q.x, q.y]), fits = (q, w) => LABO.some((_, j) => { const [x, y] = labAt(j, q, w); return labFree(x, y, w, q); });      // ほかの名札の点から離れ、文字を置く余地のある点を選ぶ
-  G.forEach((g, i) => { if (!g.length) return; const mx = g.reduce((a, q) => a + q.x, 0) / g.length, my = g.reduce((a, q) => a + q.y, 0) / g.length, d = (q) => Math.hypot(q.x - mx, q.y - my); const W0 = labW(miss[i].ja), R = miss[i].r > 3 ? 50 : 14, far = (q) => dots.every((u) => Math.hypot(u[0] - q.x, u[1] - q.y) > R), g1 = g.sort((a, b) => d(a) - d(b)), c = g1.find((q) => far(q) && fits(q, W0)) || g1.find((q) => fits(q, W0)) || g1[0]; dots.push([c.x, c.y]); (HK.labPt = HK.labPt || {})[miss[i].k] = c.p; const e = labelEls[miss[i].k]; if (e) e._w = 0; });
+  const miss = labList().filter((L) => LN.s.lab.includes(L.k) && !lnShown(L.k)); if (!miss.length) return; const O = lnObjs(), st = Math.max(15, innerHeight / 36), sig = lnSig().join(), ui = (x, y, m) => labPut.some((q) => q.ui && Math.abs(q.x - x) < q.w / 2 + m && Math.abs(q.y - y) < q.h / 2 + m);
+  if (!LN.gr || LN.gr.sig !== sig) { LN.gr = { sig, h: [], f: {} }; for (let y = 40; y < innerHeight - 40; y += st) for (let x = 40; x < innerWidth - 40; x += st) { const h = !ui(x, y, 6) && hitAt(x, y, O); if (h) LN.gr.h.push({ x, y, p: h.point.clone(), w: whatIs(h) }); } }      // 画面を格子状に調べた結果は、視野が同じ間は使い回す
+  const dots = labPut.filter((q) => q.dot).map((q) => [q.x, q.y]), fits = (q, w) => LABO.some((_, j) => { const [x, y] = labAt(j, q, w); return labFree(x, y, w, q); });
+  for (const L of miss) {
+    const T = lnKeyT(L), W0 = labW(L.ja), R = L.r > 3 ? 50 : 14, far = (q) => dots.every((u) => Math.hypot(u[0] - q.x, u[1] - q.y) > R), see = (q) => labSee({ ...L, fx: q.p }, q.p);
+    // 見えている範囲の中ほどから順に、ほかの名札の点から離れ、文字を置く余地があり、名札を出すときの判定にも通る点を選ぶ
+    const pick = (g) => { if (!g.length) return null; const mx = g.reduce((a, q) => a + q.x, 0) / g.length, my = g.reduce((a, q) => a + q.y, 0) / g.length, d = (q) => Math.hypot(q.x - mx, q.y - my), g1 = g.slice().sort((a, b) => d(a) - d(b)); return g1.find((q) => far(q) && fits(q, W0) && see(q)) || g1.find((q) => fits(q, W0) && see(q)) || g1.find(see); };
+    // 見えている範囲が狭く、格子の間をすり抜けた構造や、縁しか当たらなかった構造は、決めた点のまわりを細かく探す
+    const fine = () => { const F = LN.gr.f; if (!F[L.k]) { const g = F[L.k] = [], c = L.p && toScreen(L.p); if (c && c.z < 1) for (const f of [7, 2.5]) { if (g.length > 3) break; for (let y = c.y - 42; y <= c.y + 42; y += f) for (let x = c.x - 42; x <= c.x + 42; x += f) { const h = x > 24 && x < innerWidth - 24 && y > 24 && y < innerHeight - 24 && !ui(x, y, 0) && hitAt(x, y, O); if (h && isT(whatIs(h), T)) g.push({ x, y, p: h.point.clone() }); } } } return F[L.k]; };
+    const c = pick(LN.gr.h.filter((h) => isT(h.w, T))) || pick(fine()); if (!c) continue;
+    dots.push([c.x, c.y]); (HK.labPt = HK.labPt || {})[L.k] = c.p.clone(); const e = labelEls[L.k]; if (e) e._w = 0;
+  }
+}
+
+/* 名札は、いまの置き方で足りている間は動かさない。視野が動いている間に決まった置き方が、あとから置く名札の場所をふさいで残ることがあるので、
+   止まった視野でまだ欠けている名札があれば、一度だけ全部を置き直す。それでも欠けるときは、欠けた名札を先に置く順番に変えて試し、いちばん多く出た置き方を使う。押した確認項目の名札（LN.ch）は、ほかの名札より優先する。
+   すべて出た置き方は、視野かカードの大きさが変わるまで固定する（HK.labKeep） */
+function lnLabRe() {
+  const H = LN.ch || [], E = LN.s.lab.map((k) => labelEls[k]).filter(Boolean), off = () => LN.s.lab.filter((k) => labelEls[k] && !lnShown(k)), n = (m) => m.length + 9 * m.filter((k) => H.includes(k)).length, save = (m) => ({ m, top: HK.labTop, pt: HK.labPt, s: E.map((e) => [e._o, e._a, e._w]) });
+  HK.labKeep = null; let top = [...new Set([...H, ...(HK.labTop || [])])], b = save(off());
+  for (let t = 0; t < 6 && b.m.length; t++) {
+    HK.labPt = null; HK.labTop = top.length ? top : null; for (const e of E) { e._o = e._a = -1; e._w = 0; } drawLabels(); lnLabFix(); drawLabels();      // 前の候補点と待ち回数も消し、結果が視野と順番だけで決まるようにする
+    const m = off(); if (!m.length) { HK.labKeep = lnSig(); return; } if (n(m) < n(b.m)) b = save(m); top = [...new Set([...H, ...m, ...top])];
+  }
+  HK.labTop = b.top; HK.labPt = b.pt; E.forEach((e, i) => { [e._o, e._a, e._w] = b.s[i]; }); drawLabels();
 }
 
 /* ---- 毎フレームの処理 ---- */
 HK.pre = () => { if (LN.on && LN.lk && !LN.ok && !LN.dm && !LK.v && !LK.wait && HK.lock) { const k = HK.lock; S.ty = k.yaw; S.tp = k.pitch; S.td = k.depth; } };
 HK.step = (dt) => {
+  if (HK.labKeep) { const q = lnSig(); if (q.some((v, i) => Math.abs(v - HK.labKeep[i]) > 0.003)) HK.labKeep = null; }
+  if (R4U.on) r4uStep(); if (LN.on && LN.s && LN.s.cv) lnCvStep(dt);
   if (TELL.t > 0 && (TELL.t -= dt) <= 0) $('tell').classList.remove('on');
   if (!LN.on || !LN.s || state !== 'run') return; const s = LN.s, free = !LK.v && !LK.wait, ready = free && settled();
   if (free && !LN.dm) { LN.path += _lt.distanceTo(_tip); LN.turn += _la.angleTo(_ax); LN.rot += Math.abs(S.phi - LN.ph); } _lt.copy(_tip); _la.copy(_ax); LN.ph = S.phi;
   if (LN.dm) { const d = LN.dm; if (d.p === 1 && !LK.v) { d.t += dt; if (d.t > 2.2) { d.p = 2; S.ob = d.ob; flyTo(d.back); } } else if (d.p === 2 && !LK.v) { LN.dm = null; LN.note = '元の位置に戻しました。同じ視野を自分で出してください'; lnCard(); } }
-  if (s.lab) { if (!ready) { LN.lt = 0; if (!free) HK.labPt = null; } else if (LN.lt >= 0) { if ((LN.lt += dt) > 0.6) { LN.lt = -0.01; lnLabFix(); } } else if (LN.lt > -9 && (LN.lt -= dt) < -0.9) { LN.lt = -9; const f = labList().filter((L) => s.lab.includes(L.k) && (!labelEls[L.k] || labelEls[L.k].style.display === 'none')).map((L) => L.ja), n = f.length ? `<b>画面に出ていない構造</b>${[...new Set(f)].join('、')}。視野を動かして探してください` : ''; if (s.ty === 'see' && LN.note !== n) { LN.note = n; LQ('.h').innerHTML = n; } } }      // 止まってから 0.6 秒たっても出ない名前を補う
+  if (s.lab) { if (!ready) { LN.lt = LN.lr = 0; HK.labKeep = null; if (!free) HK.labPt = null; } else if (LN.lt >= 0) { if ((LN.lt += dt) > 0.6) { LN.lt = -0.01; lnLabFix(); } } else if (LN.lt > -9 && (LN.lt -= dt) < -0.9) { LN.lt = -9; const f = labList().filter((L) => s.lab.includes(L.k) && (!labelEls[L.k] || labelEls[L.k].style.display === 'none')).map((L) => L.ja); if (f.length && !LN.lr) { LN.lr = 1; LN.lt = -0.01; lnLabRe(); } else { if (!f.length) HK.labKeep = lnSig(); const n = f.length ? `<b>画面に出ていない構造</b>${[...new Set(f)].join('、')}。視野を動かして探してください` : ''; if (s.ty === 'see' && !s.cv && LN.note !== n) { LN.note = n; LQ('.h').innerHTML = n; } } } }      // 止まってから 0.6 秒たっても出ない名前を補う
   if (ready && LN.lk && !HK.lock && !LN.dm) HK.lock = { yaw: S.yaw, pitch: S.pitch, depth: S.depth };
   if (ready && !LN.dm && !LN.ok) {
     LN.t += dt; LN.q -= dt;
@@ -205,22 +262,25 @@ HK.step = (dt) => {
       LN.hold = LN.in === 1 ? LN.hold + dt : Math.max(0, LN.hold - 3 * dt); setRing(Math.min(1, LN.hold / HOLD), LN.in > 1); if (LN.hold >= HOLD) lnPass();
     } else if (s.ty === 'do' && s.test(LN)) lnPass();
   }
-  { const e = $('spot'), p = LN.sp; HK.sp = null; if (p && (s.ty === 'quiz' || s.ty === 'pick') && ready) { const q = toScreen(p); if (q.z < 1) HK.sp = q; e.style.display = q.z < 1 ? 'block' : 'none'; e.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`; } else e.style.display = 'none'; }
+  { const e = $('spot'), p = LN.sp; HK.sp = null; if (p && (s.ty === 'quiz' || s.ty === 'pick' || s.cv) && ready) { const q = toScreen(p); if (q.z < 1) HK.sp = q; e.style.display = q.z < 1 ? 'block' : 'none'; e.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`; } else e.style.display = 'none'; }
 };
 function lnArrow(p) { const e = $('xh'); if (!p) { e.classList.remove('hint'); return; } const s = toScreen(p), v = _lp.copy(p).applyMatrix4(camera.matrixWorldInverse), a = Math.atan2(-v.y, v.x), g = Math.round(_lp.subVectors(p, camera.position).angleTo(_vw) * 180 / Math.PI), off = Math.hypot(s.x - innerWidth / 2, s.y - innerHeight / 2) > 30 || s.z > 1; e.classList.toggle('hint', off); $('xhu').style.transform = `rotate(${a}rad) translateX(52px)`; $('xhs').textContent = `${g}°`; $('xhs').style.transform = `translate(${Math.cos(a) * 78}px,${Math.sin(a) * 78}px) translate(-50%,-50%)`; }
-HK.center = (h, ja, en) => (h ? (HK.names ? `${ja}<small>${en} · ${h.distance.toFixed(1)} cm</small>` : `<small>先端から ${h.distance.toFixed(1)} cm</small>`) : '') + (LN.on && LN.msg ? `<em>${LN.msg}</em>` : '');
+/* 中央の構造名。共通形式のガイドでは、段階の視野で止まっている間は消す。名札の点が名前の下に隠れず、名札を置く場所も広くなる。スコープを動かすと戻る */
+const lnRest = () => { const s = LN.s; if (!LN.on || !s || !s.lab || !s.go || !LN.c.tpl || !LN.lt) return false; const o = lnCvOff(); return !o.far && o.off < 0.02; };
+HK.center = (h, ja, en) => (h && !lnRest() ? (HK.names ? `${ja}<small>${en} · ${h.distance.toFixed(1)} cm</small>` : `<small>先端から ${h.distance.toFixed(1)} cm</small>`) : '') + (LN.on && LN.msg ? `<em>${LN.msg}</em>` : '');
 HK.click = lnClick;
-HK.key = (e) => {                                         // 学習中のキー：Enter 次へ、1〜4 選択肢、Esc やめる
+HK.key = (e) => {                                         // 学習中のキー：Enter 次へ、数字 選択肢・確認項目、Esc やめる
   if (!LN.on || state !== 'run') return false; if (e.code === 'Escape') { lnQuit(); return true; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') { const b = $('lnNext'); if (b) b.click(); return true; }
   const o = /^Digit([1-6])$/.exec(e.code), O = LN.s && LN.s.O; if (o && O && !(LN.ok && LN.s.ty !== 'act')) { if (O[o[1] - 1]) lnAnswer(o[1] - 1); return true; }
+  if (o && LN.s && LN.s.cv) { lnCv(o[1] - 1); return true; }
   return /^(Key[VGNXUTKPIOBL]|Digit[0-9])$/.test(e.code) && !(LN.s && LN.s.keys);   // 課題の状態が変わる操作は、課題の中のボタンで行う
 };
 
 /* 視野を即座に合わせる（お手本の視野を求める計算と、試験に使う） */
 const lnPlace = (v) => { if (S.port !== v.port) setPort(v.port, true); S.yaw = S.ty = v.yaw; S.pitch = S.tp = v.pitch; S.depth = S.td = v.depth; S.phi = S.tphi = v.phi ?? 0; colT = 0; updateScope(0, 0); camera.updateMatrixWorld(); return S.lim; };
 /* ---- 始める・終える ---- */
-const CID = {}; for (const c of COURSES) { CID[c.id] = c; for (const p of ['g', 'p', 'q']) (c[p] || []).forEach((s, i) => { const id = `${c.id}.${p}${i}`, L = LV[id]; if (s.ty === 'ask') s.id = id; if (L) { const v = { port: L[0], yaw: L[1], pitch: L[2], depth: L[3], phi: L[4] }; if (L[5]) s.a = L[5]; if (s.ty === 'aim') s.v = v; else s.go = { ...(s.go || {}), v }; } }); }
+const CID = {}; for (const c of COURSES) { CID[c.id] = c; for (const p of ['g', 'p', 'q']) (c[p] || []).forEach((s, i) => { const id = `${c.id}.${p}${i}`, L = LV[id]; if (s.ty === 'ask') s.id = id; if (L) { const v = { port: L[0], yaw: L[1], pitch: L[2], depth: L[3], phi: L[4] }; if (L[5]) s.a = L[5]; if (s.ty === 'aim') s.v = v; else if (s.ty === 'act') s.o.forEach((o) => { if (o.v) { o.v0 = o.v; o.v = { ...v, phi: o.v.phi }; } }); else { s.v0 = s.go && s.go.v; s.go = { ...(s.go || {}), v }; } } }); }      // v0：本文に書いた視野。お手本の視野を解き直すときの出発点にする
 for (const F of FIELDS) F.v.forEach((q, i) => { const L = LV[`${F.id}.z${i}`]; if (L && typeof q === 'object') q.go = { v: { port: L[0], yaw: L[1], pitch: L[2], depth: L[3], phi: L[4] } }; });
 function lnBegin(c, part, L) {
   const go = () => { for (const id of ['menu', 'learn', 'result']) show(id, false); $('ghint').classList.remove('on'); $('tell').classList.remove('on'); S.contact = 0; if (!LN.on) LN.ob0 = S.ob; Object.assign(LN, { on: true, c, part, S: (L || c[part]).map((s) => ({ ...s, O: null, x: s.x })), R: [], i: -1, s: null, used: [], sp: null }); document.body.classList.add('learn'); setHud(false); toastT = 0;
@@ -228,7 +288,7 @@ function lnBegin(c, part, L) {
   const side = c.side; if (!side) { if (MODE === 'atlas') leaveAtlas(); if (c.sex) setPelvis(c.sex, '', 0, true); start(); go(); return; }
   for (const id of ['menu', 'learn', 'result']) show(id, false); enterVats(side); const w = () => { if (W.kind === 'vats' && VS.side === side && !$('tbusy').classList.contains('on')) go(); else setTimeout(w, 60); }; w();
 }
-function lnOff() { if (!LN.on) return; LN.on = false; S.ob = LN.ob0; LN.s = null; LN.sp = null; LN.dm = null; HK.lab = HK.labPt = null; HK.names = true; HK.lock = null; HK.axm = false; showLabels = false; drawLabels(); setRing(0); $('xh').classList.remove('hint'); $('spot').style.display = 'none'; document.body.classList.remove('learn'); if (PEL.tri) setTri(false, true); if (W.kind === 'abd') setHDClear(false); lookCancel(); syncBar(); }
+function lnOff() { if (!LN.on) return; LN.on = false; S.ob = LN.ob0; LN.s = null; LN.sp = null; LN.dm = null; HK.lab = HK.labPt = HK.labTop = HK.labKeep = null; HK.names = true; HK.lock = null; HK.axm = false; showLabels = false; drawLabels(); setRing(0); $('xh').classList.remove('hint'); $('spot').style.display = 'none'; document.body.classList.remove('learn'); if (PEL.tri) setTri(false, true); setR4U(false); if (W.kind === 'abd') setHDClear(false); lookCancel(); syncBar(); }
 HK.off = lnOff;
 function lnQuit() { lnOff(); lnHome(); }
 const markOf = (r) => (r.ok === 4 ? '－' : r.demo || r.ok === 3 ? '△' : r.ok === 2 ? '×' : r.hint || r.miss > 2 ? '○' : '◎');
@@ -266,5 +326,5 @@ function lnHome() {
 }
 const lnAsk = (id) => { const m = /^(\w+)\.([gpq])(\d+)$/.exec(id), c = m && CID[m[1]], s = c && c[m[2]] && c[m[2]][m[3]]; return s && s.ty === 'ask' ? { ...s, id, ...(c.side ? { go: null } : {}) } : null; };
 $('goLearn').onclick = () => { if (MODE === 'atlas') leaveAtlas(); lnHome(); };
-$('lnX').onclick = lnQuit; $('lnMore').onclick = () => $('mission').classList.toggle('open');
-window.__ln = { LN, lnPlace, CID, S, LV, lnObjs, lnRay, W0: W, viewOf, axisOf, port0, setLungPos, applyState, REC, COURSES, FIELDS, VIEWS, HK, lnBegin, lnField, lnHome, lnQuit, lnNext, lnGo, lnAim, lnAnchors, whatIs, hitAt, bestPt, tPtsOf, isT, seesPt, lnClick, lnAnswer, lnKeyT, lnSpot, lnLL, lnDs, labSee, labIs, labList, labPlace, labelEls, labNames: (K) => (K ? labList().filter((L) => K.includes(L.k)).map((L) => L.ja) : []), W: () => W, LK, settled, descOf };
+$('lnX').onclick = lnQuit; $('lnMore').onclick = () => $('mission').classList.toggle('open'); LQ('.d').onscroll = lnFade; addEventListener('resize', lnTurn);
+window.__ln = { LN, lnPlace, CID, S, LV, lnObjs, lnRay, W0: W, viewOf, axisOf, port0, setLungPos, applyState, REC, COURSES, FIELDS, VIEWS, HK, lnBegin, lnField, lnHome, lnQuit, lnNext, lnGo, lnAim, lnAnchors, whatIs, hitAt, bestPt, tPtsOf, isT, seesPt, lnClick, lnAnswer, lnKeyT, lnSpot, lnLL, lnDs, lnLabFix, lnLabRe, labSee, labIs, labList, labPlace, labelEls, labNames: (K) => (K ? labList().filter((L) => K.includes(L.k)).map((L) => L.ja) : []), W: () => W, LK, settled, descOf };
