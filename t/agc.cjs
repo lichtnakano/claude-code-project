@@ -1,0 +1,8 @@
+// 実際の自動露出のまま、視野ごとに明るさが落ち着くまで動かして撮る：node agc.cjs 名前 視野番号,… [フレーム数]
+const { chromium } = require('./pw.cjs'), [w, h] = (process.env.VP || '640x400').split('x').map(Number);
+(async () => { const b = await chromium.connectOverCDP(''), p = b.contexts()[0].pages()[0], errs = []; p.on('pageerror', (e) => errs.push(String(e.stack || e).slice(0, 300)));
+  await p.setViewportSize({ width: w, height: h }); await p.goto('http://localhost:8765/fast.html'); await p.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 60000 }); await p.evaluate(() => { const L = window.__lv; L.start(); L.ADAPT.told = true; document.body.classList.add('clean'); }); const t0 = Date.now();
+  for (const i of process.argv[3].split(',').map(Number)) { const r = await p.evaluate(async ([i, N]) => { const L = window.__lv, S = L.S, raf = () => new Promise((q) => requestAnimationFrame(q)), V = L.VIEWS[i], v = V.v, o = []; L.lookCancel(); L.applyState(V.st || {}); L.snapAbd(); if (S.port !== v.port) L.setPort(v.port, true); S.yaw = S.ty = v.yaw; S.pitch = S.tp = v.pitch; S.depth = S.td = v.depth; S.phi = S.tphi = v.phi ?? 0;
+      for (let k = 0; k < N; k++) { L.AGC.mt = 0; await raf(); if (k % 6 === 5) o.push(L.AGC.meas.toFixed(2) + '/' + L.renderer.toneMappingExposure.toFixed(2)); } document.getElementById('toast').classList.remove('show'); return V.n + ' ' + o.join(' ') + ' 補正' + L.AGC.corr.toFixed(2) + ' 白' + L.AGC.clip.toFixed(2); }, [i, +(process.argv[4] || 30)]);
+    await p.screenshot({ path: `${__dirname}/../${process.argv[2]}_${i}.png` }); console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', r); }
+  console.log('errors', errs.slice(0, 3)); process.exit(0); })().catch((e) => { console.error(String(e).slice(0, 500)); process.exit(1); });

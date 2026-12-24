@@ -1,0 +1,6 @@
+module.exports = async ({ p, log, shot, args }) => {
+  await p.addStyleTag({ content: '.hud,#inset,#xh,#center,#dirs,#btnList,#btnAtlas,#tbar,#plist,#toast,#mission,#dial{display:none!important}' });
+  const st = JSON.parse(args[0]), vs = JSON.parse(args[1]);
+  await p.evaluate(async (st) => { const L = window.__lv, N = window.__ln, raf = () => new Promise((r) => requestAnimationFrame(r)); L.start(); L.applyState(st); L.snapAbd(); const t = performance.now(); while (performance.now() - t < 6000 && !N.settled()) await raf(); await raf(); }, st);
+  for (const [k, v] of Object.entries(vs)) { const q = await p.evaluate((v) => { const L = window.__lv, N = window.__ln; N.S.ob = Math.PI / 6; let y = v[0], pt = v[1]; if (Array.isArray(v[0])) { const a = L.aimAt(L.PORTS[v[3] || 0].p, new L.THREE.Vector3(...v[0]), v[1], Math.PI / 6, v[2] || 0); y = a.yaw; pt = a.pitch; const lim = N.lnPlace({ port: v[3] || 0, yaw: y, pitch: pt, depth: v[1], phi: v[2] || 0 }); return [y, pt, lim, a.off, ...a.tip.toArray()].map((x) => +x.toFixed(2)); } return [N.lnPlace({ port: 0, yaw: y, pitch: pt, depth: v[2], phi: v[3] || 0 })]; }, v); log(k, q); await p.evaluate(() => { window.__draw = true; }); await shot(k); }
+};

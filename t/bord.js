@@ -1,0 +1,6 @@
+// 頭側の縁：骨盤の面の点と、いちばん近い V16 の面（腹壁・後腹膜）の色の比
+L.applyState({ pose: 0 }); await raf(); const S = L.PEL.vs[L.PEL.cur].surf[0].geometry, P = S.attributes.position, C = S.attributes.color, out = [], lum = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
+const nb = [L.W.wall, L.RET.mesh].map((m) => ({ g: m.geometry, u: new Set(m.geometry.index.array) })), H = {};
+for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (z > 0.8) continue; let b = 1e9, bi = -1, bg = null, bk = 0; nb.forEach((q, k) => { const p = q.g.attributes.position; for (const j of q.u) { const e = (p.getX(j) - x) ** 2 + (p.getY(j) - y) ** 2 + (p.getZ(j) - z) ** 2; if (e < b) { b = e; bi = j; bg = q.g; bk = k; } } }); const c = bg.attributes.color, r = lum(C.getX(i), C.getY(i), C.getZ(i)) / lum(c.getX(bi), c.getY(bi), c.getZ(bi)); const key = (bk ? '後腹膜' : '腹壁') + (x < 0 ? '右' : '左'); (H[key] = H[key] || []).push([r, +x.toFixed(1), +y.toFixed(1), Math.sqrt(b)]); }
+for (const [k, v] of Object.entries(H)) { v.sort((a, b) => a[0] - b[0]); const q = (f) => v[Math.floor(f * (v.length - 1))][0].toFixed(2); out.push(k + ' n=' + v.length + ' 比 5%' + q(.05) + ' 25%' + q(.25) + ' 50%' + q(.5) + ' 75%' + q(.75) + ' 95%' + q(.95) + ' 暗い所 ' + v.slice(0, 5).map((e) => e[0].toFixed(2) + '@' + e[1] + ',' + e[2]).join(' ')); }
+return out.join('\n');

@@ -1,0 +1,10 @@
+// 小腸を右上腹部へ寄せる変位の試作：args[0] 変位の式（x,y,z は体位・圧排後の位置）
+module.exports = async ({ p, log, shot, args }) => {
+  await p.addStyleTag({ content: '.hud,#inset,#xh,#center,#dirs,#btnList,#btnAtlas,#tbar,#plist,#toast,#mission,#dial,#lvLbl{display:none!important}' });
+  const r = await p.evaluate(async ([ex]) => { const L = window.__lv, N = window.__ln, raf = () => new Promise((r) => requestAnimationFrame(r)); L.start(); L.applyState({ pose: 3, om: 1, si: 1, sex: 'm' }); L.snapAbd(); const f = new Function('x', 'y', 'z', 'sm', 'return ' + ex), sm = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, SI = L.SI, n = SI.n;
+    for (let k = 0; k < n; k++) { const b = SI.base[k], t = SI.tgt[k], w = sm(0, 14, k) * sm(0, 14, n - 1 - k), d = f(b.x + t.x, b.y + t.y, b.z + t.z, sm); t.x += d[0] * w; t.y += d[1] * w; t.z += d[2] * w; }
+    L.snapAbd(); const m = SI.mesh.geometry.attributes.position.array, g = {}; for (let i = 0; i < m.length; i += 9) { const k = Math.floor(m[i] / 2) * 2 + ',' + Math.floor(m[i + 2] / 2) * 2, q = g[k] || (g[k] = [99, -99]); q[0] = Math.min(q[0], m[i + 1]); q[1] = Math.max(q[1], m[i + 1]); }
+    let ov = 0; const P = SI.fc; for (let i = 0; i < P.length; i++) for (let j = i + 2 * SI.skip; j < P.length; j++) if (P[i].distanceTo(P[j]) < 1.9) ov++; return { g, ov }; }, [args[0]]);
+  const xs = [], zs = []; for (let x = -16; x <= 6; x += 2) xs.push(x); for (let z = -14; z <= 10; z += 2) zs.push(z); log('重なり', r.ov); log('x→ ' + xs.map((v) => String(v).padStart(7)).join('')); for (const z of zs) log(String(z).padStart(3) + ' ' + xs.map((x) => { const q = r.g[x + ',' + z]; return (q ? q[0].toFixed(0) + '~' + q[1].toFixed(0) : '.').padStart(7); }).join(''));
+  if (args[1]) for (const [k, v] of Object.entries({ a: [1.571, 1.571, 3, 3.1416], b: [2.3, 1.25, 3, 3.1416] })) { await p.evaluate((v) => { window.__ln.S.ob = Math.PI / 6; window.__ln.lnPlace({ port: 0, yaw: v[0], pitch: v[1], depth: v[2], phi: v[3] }); window.__draw = true; }, v); await shot((args[1] || 'sp') + k); }
+};

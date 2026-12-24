@@ -1,0 +1,3 @@
+L.applyState(L.VIEWS[16].st); L.snapAbd(); await raf(); const out = []; for (const m of L.PEL.vs[L.PEL.cur].surf) { let p = m, s = ''; while (p) { s += (p.visible ? '1' : '0'); p = p.parent; } out.push([m.type, m.visible, m.userData.off, m.userData.io, m.userData.so, s, m.geometry.index.count, m.material.side, m.geometry.drawRange.count, m.raycast.toString().slice(0, 60)].join(' ')); }
+out.push(L.PEL.vs[L.PEL.cur].tubes ? 'tubes ' + L.PEL.vs[L.PEL.cur].tubes.map((m) => m.userData.id + ':' + m.visible).join(' ') : 'no tubes'); out.push(Object.keys(L.PEL.vs[L.PEL.cur]).join(','));
+return out.join('\n');

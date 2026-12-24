@@ -1,0 +1,2 @@
+const o = []; for (const n of NM) { const it = L.ITEMS.find((q) => q.ja.startsWith(n)); L.applyState(it.st || {}); L.snapAbd(); await raf(); const f = L.findView(it.meshes.filter((m) => !m.userData.off), it); o.push(n + ' ' + (f.best ? JSON.stringify({ sc: +f.best.sc.toFixed(1), port: f.best.port, yaw: +f.best.yaw.toFixed(3), pitch: +f.best.pitch.toFixed(3), depth: f.best.depth, phi: +f.best.phi.toFixed(2) }) : 'なし：' + f.by)); }
+return o.join('\n');

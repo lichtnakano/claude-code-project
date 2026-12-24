@@ -1,0 +1,5 @@
+// 学習の段階の画面で、格子状の各点にある構造の名前を並べる：node r.cjs grid.cjs 科目:部:番号 [間隔]
+module.exports = async ({ p, log, args }) => { const [c, part, i] = args[0].split(':'), st = +(args[1] || 80);
+  const r = await p.evaluate(async ([c, part, i, st]) => { const N = window.__ln, raf = () => new Promise((r) => requestAnimationFrame(r)); window.__draw = false; document.getElementById('goLearn').click(); document.querySelector(`[data-c="${c}"][data-p="${part}"]`).click(); for (let k = 0; k < 900 && !(N.LN.on && N.LN.s); k++) await raf(); N.lnGo(+i); for (let k = 0; k < 600; k++) { await raf(); if (k > 5 && !N.LK.v && !N.LK.wait && N.settled()) break; }
+    const objs = N.lnObjs(), R = [], cnt = {}; for (let y = st / 2; y < innerHeight; y += st) { const L = []; for (let x = st / 2; x < innerWidth; x += st) { const h = N.hitAt(x, y, objs), n = h ? N.whatIs(h).ja.replace(/^.*越しに/, '') : '—'; L.push(n.slice(0, 5)); cnt[n] = (cnt[n] || 0) + 1; } R.push(L.join(' | ')); } return { R, cnt, v: [N.S.yaw, N.S.pitch, N.S.depth, N.S.phi].map((x) => +x.toFixed(3)) }; }, [c, part, i, st]);
+  for (const l of r.R) console.log(l); log(JSON.stringify(r.cnt), JSON.stringify(r.v)); };

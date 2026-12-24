@@ -1,0 +1,6 @@
+// 境目のすき間：腹腔の中の点から、縁（z≈0.45〜1.5）へ細かくレイを飛ばし、どの面にも当たらずに抜ける数と、手前・奥の段差を数える
+const out = [], rc = new T.Raycaster(); rc.firstHitOnly = true; rc.far = 40; const run = (sex) => { L.setPelvis(sex, '', 0, true); const ms = [L.W.wall, L.RET.mesh, ...L.PEL.vs[L.PEL.cur].surf.filter((m) => m.visible)]; for (const m of ms) { if (!m.geometry.boundsTree) m.geometry.computeBoundsTree(); }
+  const sd = ms.map((m) => m.material.side); ms.forEach((m) => { m.material.side = T.DoubleSide; }); let n = 0, miss = 0; const M = [];
+  for (const o of [[0, 6, -6], [0, 6, 8], [6, 6, -4], [-6, 6, -4], [6, 6, 7], [-6, 6, 7], [0, 11, 1], [8, 3, 1], [-8, 3, 1]]) { const O = new T.Vector3(...o); for (let a = 0; a < 360; a += 1) for (let z = 0.3; z <= 1.8; z += 0.06) { const q = a * Math.PI / 180, X = 12.6 * Math.cos(q), Y = 4.8 + 8.8 * Math.sin(q), d = new T.Vector3(X, Y, z).sub(O).normalize(); rc.set(O, d); const h = rc.intersectObjects(ms, false); n++; if (!h.length) { miss++; if (M.length < 6) M.push(o.join('/') + '→' + [X, Y, z].map((v) => v.toFixed(1)).join(',')); } } }
+  ms.forEach((m, i) => { m.material.side = sd[i]; }); out.push(sex + ' レイ ' + n + ' 抜けた数 ' + miss + ' ' + M.join(' | ')); };
+L.applyState({ pose: 0 }); await raf(); run('m'); run('f'); L.setPelvis('m', '', 0, true); return out.join('\n');

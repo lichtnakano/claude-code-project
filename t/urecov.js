@@ -1,0 +1,10 @@
+// 左尿管・左の性腺血管の各点から腔の側へレイを飛ばし、S状結腸間膜・S状結腸におおわれる範囲と、間膜を突き抜けている量を調べる
+const out = [], rc = new T.Raycaster(); rc.far = 4;
+for (const [nm, st] of [['男・標準', { pose: 0 }], ['男・骨盤の視野', L.VIEWS[10].st], ['女・骨盤の視野', L.VIEWS[12].st], ['男・岬角', L.VIEWS[16].st]]) {
+  L.applyState(st); L.snapAbd(); await raf(); L.PEL.grp.visible = true; for (const m of L.PEL.all) m.visible = !m.userData.off; L.scene.updateMatrixWorld(true);
+  const sm = []; L.scene.traverseVisible((m) => { if (m.isMesh && /S状結腸/.test(m.userData.ja || '')) sm.push(m); }); const surf = L.PEL.vs[L.PEL.cur].surf;
+  for (const id of ['ureL', 'tesVL', 'tesAL']) { const m = L.PEL.vs[L.PEL.cur].tube.find((q) => q.userData.id === id); if (!m) continue; const P = m.geometry.attributes.position, RS = m.geometry.parameters.radialSegments, n = P.count / (RS + 1), r = []; for (let i = 0; i < n; i += 5) { const c = new T.Vector3(); for (let j = 0; j < RS; j++) c.add(new T.Vector3().fromBufferAttribute(P, i * (RS + 1) + j)); c.multiplyScalar(1 / RS); const rad = c.distanceTo(new T.Vector3().fromBufferAttribute(P, i * (RS + 1)));
+      let bd = 9, nn = null; for (const s of surf) { if (!s.geometry.boundsTree) s.geometry.computeBoundsTree(); const h = s.geometry.boundsTree.closestPointToPoint(c, {}); if (h && h.distance < bd) { bd = h.distance; const I = s.geometry.index.array, A = s.geometry.attributes.position, f = h.faceIndex, a = new T.Vector3().fromBufferAttribute(A, I[3 * f]), b = new T.Vector3().fromBufferAttribute(A, I[3 * f + 1]), d = new T.Vector3().fromBufferAttribute(A, I[3 * f + 2]); nn = b.sub(a).cross(d.sub(a)).normalize(); } }
+      rc.set(c.clone().addScaledVector(nn, -0.3), nn); const sd = sm.map((q) => q.material.side); sm.forEach((q) => { q.material.side = T.DoubleSide; }); const h = rc.intersectObjects(sm, false)[0]; sm.forEach((q, k) => { q.material.side = sd[k]; }); if (h) r.push('z' + c.z.toFixed(1) + ':' + (h.distance - 0.3 - rad).toFixed(2)); }
+    out.push(nm + ' ' + id + ' ' + (r.join(' ') || 'おおわれない')); } }
+return out.join('\n');

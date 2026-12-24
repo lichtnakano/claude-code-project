@@ -1,0 +1,4 @@
+// 小腸の中心線の曲がり（曲率×半径）：1 に近いほど、曲がりの内側がつぶれて折れ目になる
+const out=[]; for(const st of [{},{pose:1,om:1},{pose:2,om:1},{pose:3,om:1},{pose:2,om:1,si:1},{pose:1,om:1,si:1},{pose:4},{gb:1}]){ L.applyState(st); L.snapAbd(); await raf(); const C=L.SI.fc,n=C.length; let a=0,b=0,mx=0; const w=[]; let len=0;
+ for(let i=1;i<n-1;i++){ const u=C[i].clone().sub(C[i-1]), v=C[i+1].clone().sub(C[i]), l1=u.length(), l2=v.length(); len+=l1; const k=Math.acos(Math.min(1,Math.max(-1,u.dot(v)/(l1*l2))))/(0.5*(l1+l2))*L.SI.r; if(k>0.8)a++; if(k>1)b++; if(k>mx)mx=k; w.push([k,i]); } w.sort((x,y)=>y[0]-x[0]);
+ out.push(JSON.stringify(st)+` 点${n} 長さ${len.toFixed(0)}cm κr>0.8:${a} >1:${b} 最大${mx.toFixed(2)}  `+w.slice(0,4).map(([k,i])=>`${k.toFixed(2)}@${i}(${C[i].toArray().map(q=>q.toFixed(1))})`).join(' ')); } return out;

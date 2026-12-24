@@ -1,0 +1,4 @@
+// z=一定の断面の線分を書き出す
+L.applyState({ pose: 0 }); L.snapAbd(); await raf(); const out = {}; const sec = (m, z) => { const P = m.geometry.attributes.position.array, I = m.geometry.index.array, r = []; for (let t = 0; t < I.length; t += 3) { const v = [0, 1, 2].map((q) => 3 * I[t + q]).map((k) => [P[k], P[k + 1], P[k + 2]]), c = []; for (let q = 0; q < 3; q++) { const a = v[q], b = v[(q + 1) % 3]; if ((a[2] - z) * (b[2] - z) < 0) { const u = (z - a[2]) / (b[2] - a[2]); c.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); } } if (c.length === 2) r.push(+c[0][0].toFixed(3), +c[0][1].toFixed(3), +c[1][0].toFixed(3), +c[1][1].toFixed(3)); } return r; };
+for (const z of [0.6, 1.0, 1.6, 2.4]) { out['w' + z] = sec(L.W.wall, z); out['r' + z] = sec(L.RET.mesh, z); if (L.PEL) out['p' + z] = L.PEL.vs[L.PEL.cur].surf.flatMap((m) => sec(m, z)); }
+return JSON.stringify(out);

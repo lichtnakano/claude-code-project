@@ -1,0 +1,5 @@
+// 骨盤の面の頭側の縁：腹壁・後腹膜の面との段差を、内側の点から放射状に飛ばしたレイで調べる
+L.applyState({ pose: 0 }); L.snapAbd(); await raf(); const rc = new T.Raycaster(); rc.firstHitOnly = true; const wall = L.W.wall, ret = L.RET.mesh, sf = L.PEL.vs[L.PEL.cur].surf, out = []; for (const m of sf) if (!m.geometry.boundsTree) m.geometry.computeBoundsTree();
+const d = (ms, o, v) => { rc.set(o, v); rc.far = 30; let b = null; for (const m of ms) { const ds = m.material.side; m.material.side = T.DoubleSide; const h = rc.intersectObject(m, false)[0]; m.material.side = ds; if (h && (b === null || h.distance < b)) b = h.distance; } return b; };
+for (const s of SD) { out.push('側 ' + (s < 0 ? '右' : '左')); for (const z of ZS) { const o = new T.Vector3(3 * s, 5.5, z), r = []; for (let a = -80; a <= 80; a += 10) { const q = a * Math.PI / 180, v = new T.Vector3(Math.cos(q) * s, Math.sin(q), 0), w = d([wall], o, v), t = d([ret], o, v), p = d(sf, o, v), old = w === null ? t : t === null ? w : Math.min(w, t); r.push(`${a}:${old === null ? '--' : old.toFixed(2)}${w !== null && old === w ? 'w' : 'r'}/${p === null ? '--' : p.toFixed(2)}`); } out.push('z' + z.toFixed(2) + ' ' + r.join(' ')); } }
+return out.join('\n');

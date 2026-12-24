@@ -1,0 +1,13 @@
+// 起動時の CPU プロファイル（最初の描画の前まで）：関数ごとの合計を呼び出し元と行で分ける
+const { chromium } = require('playwright'), { serve } = require('./pw.cjs'), fs = require('fs');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), ctx = await b.newContext({ viewport: { width: 900, height: 560 } }); await serve(ctx); const p = await ctx.newPage(), c = await p.context().newCDPSession(p);
+  await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 100 }); await c.send('Profiler.start');
+  await p.goto('http://localhost:8765/' + process.argv[2]); await p.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 100000, polling: 30 });
+  const { profile } = await c.send('Profiler.stop'); const N = new Map(profile.nodes.map((n) => [n.id, n])), self = new Map(), dt = profile.timeDeltas; profile.samples.forEach((s, i) => self.set(s, (self.get(s) || 0) + dt[i])); const par = new Map(); for (const n of profile.nodes) for (const k of n.children || []) par.set(k, n.id);
+  const src = fs.readFileSync(__dirname + '/../srv18/' + process.argv[2], 'utf8').split('\n'), tot = new Map(), tt = (id) => { if (tot.has(id)) return tot.get(id); let s = self.get(id) || 0; for (const k of N.get(id).children || []) s += tt(k); tot.set(id, s); return s; }; for (const n of profile.nodes) tt(n.id);
+  const nm = (n) => `${n.callFrame.functionName || '(無名)'}:${n.callFrame.lineNumber + 1}`, F = new Set((process.argv[3] || 'buildSI,updateOmentum,computeVertexNormals,computeBoundsTree,geoOf,PEL.make,updateSI,relaxSI,ocLift,mesh').split(',')), M = new Map();
+  for (const n of profile.nodes) if (F.has(n.callFrame.functionName)) { let q = par.get(n.id), rec = false; for (let r = q; r !== undefined; r = par.get(r)) if (N.get(r).callFrame.functionName === n.callFrame.functionName) rec = true; if (rec) continue; const path = []; for (let k = 0; k < 4 && q !== undefined; k++) { path.push(nm(N.get(q))); q = par.get(q); } const key = n.callFrame.functionName + ' ← ' + path.join(' ← '); M.set(key, (M.get(key) || 0) + tot.get(n.id)); }
+  console.log([...M].filter(([, t]) => t > 3000).sort((x, y) => y[1] - x[1]).slice(0, 40).map(([k, t]) => (t / 1000).toFixed(0).padStart(5) + ' ms ' + k).join('\n'));
+  const L = new Map(); for (const n of profile.nodes) for (const q of n.positionTicks || []) if (n.callFrame.url.endsWith(process.argv[2])) L.set(q.line, (L.get(q.line) || 0) + q.ticks); console.log('行ごとの自己時間'); console.log([...L].sort((x, y) => y[1] - x[1]).slice(0, 30).map(([l, t]) => (t / 10).toFixed(0).padStart(5) + ' ms ' + l + ' ' + src[l - 1].trim().slice(0, 130)).join('\n'));
+  await b.close(); process.exit(0); })();

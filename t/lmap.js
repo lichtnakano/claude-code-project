@@ -1,0 +1,5 @@
+// 視野の中の標識を格子で並べる：__V__ = [状態, 視野]
+const [st, v] = __V__; L.applyState(st); L.snapAbd(); for (let i = 0; i < 4; i++) await raf(); const S = L.S; if (S.port !== v[0]) L.setPort(v[0], true); S.yaw = S.ty = v[1]; S.pitch = S.tp = v[2]; S.depth = S.td = v[3]; S.phi = S.tphi = v[4]; for (let i = 0; i < 4; i++) await raf(); L.scene.updateMatrixWorld(true);
+const live = L.pickables.filter((m) => !m.userData.off && m.geometry.attributes.position), r = new T.Raycaster(); r.firstHitOnly = true; const out = [];
+for (let y = 7; y >= -9; y--) { let row = ''; for (let x = -9; x <= 9; x++) { r.setFromCamera(new T.Vector2(x / 14, y / 10), L.camera); const h = r.intersectObjects(live, false)[0]; let k = '—'; if (h) k = h.object.userData.L ? L.PEL.lab[h.object.userData.L[h.face.a]][0] : (h.object.userData.id || h.object.userData.key || '?'); row += (k + '      ').slice(0, 6); if (!x && h) row = row.slice(0, -6) + (k + '*     ').slice(0, 6); } out.push(row); }
+return S.depth.toFixed(1) + '\n' + out.join('\n');

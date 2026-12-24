@@ -1,0 +1,5 @@
+const out=[]; const cnt=()=>{ const P=L.SI.mesh.geometry.attributes.position.array, RS=22, R=P.length/3/RS; let inv=0,area=0,n=0; const C=[]; for(let i=0;i<R;i++){let x=0,y=0,z=0; for(let j=0;j<RS;j++){const k=3*(i*RS+j); x+=P[k];y+=P[k+1];z+=P[k+2];} C.push([x/RS,y/RS,z/RS]);}
+ const I=L.SI.mesh.geometry.index.array, a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3(),m=new T.Vector3();
+ for(let t=0;t<I.length;t+=3){ a.fromArray(P,3*I[t]);b.fromArray(P,3*I[t+1]);c.fromArray(P,3*I[t+2]); u.subVectors(b,a);v.subVectors(c,a);u.cross(v); const ri=Math.floor(I[t]/RS); m.set(0,0,0); [a,b,c].forEach((v,q)=>{const e=L.SI.fc[Math.floor(I[t+q]/RS)]; m.x+=v.x-e.x;m.y+=v.y-e.y;m.z+=v.z-e.z;}); n++; if(u.dot(m)<0){inv++; area+=u.length()/2;} } return `${inv}/${n} 面積${area.toFixed(2)}cm2`; };
+for(const [gb,p,si] of [[0,0,0],[0,1,0],[0,2,0],[0,3,0],[0,4,0],[0,5,0],[0,0,1],[0,1,1],[0,2,1],[1,5,0]]){ L.setGB(gb,true); L.setRetract(!!si,true); L.setPose(p,true); L.snapAbd(); out.push(`gb${gb} pose${p} si${si}: 裏返り ${cnt()}`); }
+return out;

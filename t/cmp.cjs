@@ -1,0 +1,9 @@
+// 公開前の版（V14）と新しい版（V15）を同じ視野で撮る：node cmp.cjs v14|v15
+const { chromium } = require('./pw.cjs'); const ver = process.argv[2], url = ver === 'v14' ? 'index.html' : 'full.html';
+const VS = [['small', [0, 0, 1, 0], { port: 0, yaw: 2.931, pitch: 0.394, depth: 2, phi: 0 }], ['ileo', [2, 0, 1, 0], null], ['pelvis', [2, 0, 1, 1], null], ['omentum', [0, 0, 0, 0], { port: 0, yaw: 0.5, pitch: 0.8, depth: 2, phi: 0 }]];
+(async () => { const b = await chromium.connectOverCDP(''), p = b.contexts()[0].pages()[0], errs = [], t0 = Date.now(); p.on('pageerror', (e) => errs.push(String(e))); await p.setViewportSize({ width: 720, height: 450 });
+  const V = JSON.parse(process.argv[3]); await p.goto('http://localhost:8765/' + url); await p.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
+  await p.evaluate(() => { const L = window.__lv; L.start(); L.ADAPT.told = true; });
+  for (const [n, [pose, , om, si], v] of V) { await p.evaluate(async ([pose, om, si, v]) => { const L = window.__lv, S = L.S, raf = () => new Promise((r) => requestAnimationFrame(r)); L.setPose(pose, true); L.setOmentum(!!om, true); L.setRetract(!!si, true); if (L.snapAbd) L.snapAbd(); if (S.port !== v.port) L.setPort(v.port, true); Object.assign(S, { yaw: v.yaw, ty: v.yaw, pitch: v.pitch, tp: v.pitch, depth: v.depth, td: v.depth, phi: v.phi || 0, tphi: v.phi || 0 }); document.body.classList.add('clean'); document.getElementById('toast').classList.remove('show'); for (let i = 0; i < 16; i++) { if (L.AGC) L.AGC.mt = 0; await raf(); } }, [pose, om, si, v]);
+    await p.screenshot({ path: `${__dirname}/../cmp_${ver}_${n}.png` }); console.log(((Date.now() - t0) / 1000).toFixed(1), n); }
+  console.log('errors', errs); process.exit(0); })().catch((e) => { console.error(String(e)); process.exit(1); });

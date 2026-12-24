@@ -1,0 +1,58 @@
+# 組み立てで作られるもの（./all.sh js）
+/index.html
+/src/main.js
+/src/head.html
+/pack/lx_all.json
+/pack/data.txt
+
+# 試験用のページと three.js、試験の記録と画像
+/srv18/
+node_modules/
+/shots/
+/*.png
+*.log
+/log*.txt
+/t/log_*.txt
+/t/*.json
+
+# 形を作り直すスクリプトが書き出す途中のデータ
+/body.npz
+/fld*.npz
+/med_fld.npz
+/pv_*.npz
+/pw_*.npz
+!/pw_mi.npz
+/tube_*.npz
+!/tube_mi.npz
+/ves_*.npz
+/over_m.npz
+/cm_cov.npz
+/fimb.npz
+/ret18.npz
+/zpel_*.npz
+/zpel.json
+/dump.json
+/win_*.pkl
+/extra_*.pkl
+/hide_*.json
+!/hide_mi.json
+/om/dump.json
+/om/*.png
+/zsrc/
+
+# 保存用の ZIP、下書き、控え
+/drv/
+/out/
+*.bak
+*.bak.*
+
+# 秘密情報と手元の環境
+.env
+.env.*
+*.pem
+*.key
+.venv/
+bvenv/
+__pycache__/
+*.pyc
+.DS_Store

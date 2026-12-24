@@ -1,0 +1,5 @@
+const S=L.S,o=[]; L.applyState({pose:1,om:1,si:1,sex:'m',win:'t'}); L.snapAbd(); L.lookCancel(); S.yaw=S.ty=-2.852; S.pitch=S.tp=0.764; S.depth=S.td=10; S.phi=S.tphi=Math.PI; S.ob=30*Math.PI/180; for(let i=0;i<3;i++) await raf();
+const cv=L.renderer.domElement,gl=L.renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight; 
+const scan=(tag)=>{ L.composer.render(); L.renderer.setRenderTarget(null); const px=new Uint8Array(4*W*H); gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px); let n=0,sx=0,sy=0,l=[]; for(let y=Math.round(H*.05);y<H*.5;y++) for(let x=Math.round(W*.2);x<W*.45;x++){ const i=4*(y*W+x); if(px[i]<14&&px[i+1]<14&&px[i+2]<14){n++; if(l.length<6)l.push([x,H-y]);} } o.push(tag+' 黒い画素 '+n+' '+JSON.stringify(l)); };
+o.push(W+'x'+H); scan('そのまま'); const v=L.PEL.vs[L.PEL.cur]; const tg=(ms,t)=>{ const k=ms.map(m=>m.visible); ms.forEach(m=>m.visible=false); scan(t); ms.forEach((m,i)=>m.visible=k[i]); };
+tg(v.ve,'表在血管なし'); tg([v.surf[1]],'切り出し面なし'); tg([v.surf[0]],'もとの面なし'); tg(v.tube,'管なし'); return o.join('\n');

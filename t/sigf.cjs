@@ -1,0 +1,6 @@
+// S状結腸の裏返り：小腸をよけた形で、管に沿った向きの間隔が負になる頂点の組を示す：node r.cjs sigf.cjs
+module.exports = async ({ p, log }) => { const r = await p.evaluate(async () => { const L = window.__lv, out = []; window.__draw = false;
+  for (const st of [{ sex: 'm' }, { sex: 'f' }, { om: 1, si: 1, sex: 'm' }]) { L.applyState(st); L.snapAbd(); const S = L.SIG, C = S.C, NU = C.length - 1, NV = 26, P = S.mesh.geometry.attributes.position.array, V = (i, j) => { const k = 3 * (i * NV + (j + NV) % NV); return [P[k], P[k + 1], P[k + 2]]; }, bad = []; let mn = 9;
+    for (let i = 0; i < NU; i++) { const t = C[Math.min(NU, i + 2)].clone().sub(C[Math.max(0, i - 1)]).normalize(), dl = C[i + 1].distanceTo(C[i]); for (let j = 0; j < NV; j++) { const a = V(i, j), b = V(i + 1, j), d = (b[0] - a[0]) * t.x + (b[1] - a[1]) * t.y + (b[2] - a[2]) * t.z; mn = Math.min(mn, d / dl); if (d < 0.1 * dl) bad.push([i, j, +(d / dl).toFixed(2), +Math.hypot(a[0] - C[i].x, a[1] - C[i].y, a[2] - C[i].z).toFixed(2), +Math.hypot(b[0] - C[i + 1].x, b[1] - C[i + 1].y, b[2] - C[i + 1].z).toFixed(2)]); } }
+    out.push(JSON.stringify(st) + ' 最小の間隔（中心線の間隔に対する比） ' + mn.toFixed(2) + ' 小さい組 [輪,列,比,半径,次の半径] ' + JSON.stringify(bad)); }
+  return out; }); r.forEach((l) => log(l)); };

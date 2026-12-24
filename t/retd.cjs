@@ -1,0 +1,2 @@
+// 後腹膜の高さと色（実行時に作る、骨盤で置き換える前の値）を書き出す：node r.cjs retd.cjs 出力名
+module.exports = async ({ p, log, args }) => { const r = await p.evaluate(() => { const R = __lv.RET; return { Y: Array.from(R.Yraw || R.Y, (v) => +v.toFixed(4)), C: Array.from(R.Craw || R.col, (v) => +v.toFixed(4)), ok: Array.from(R.ok) }; }); require('fs').writeFileSync(__dirname + '/../kid/' + (args[0] || 'ret') + '.json', JSON.stringify(r)); log('点', r.Y.length); };

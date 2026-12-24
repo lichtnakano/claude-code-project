@@ -1,0 +1,1 @@
+module.exports = async ({ p, log, errs }) => { await p.evaluate(() => { window.__lv.start(); window.__draw = true; }); await new Promise((r) => setTimeout(r, 3000)); log('errs', errs.length, errs[0] || ''); };
