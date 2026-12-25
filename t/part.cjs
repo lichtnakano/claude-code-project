@@ -14,7 +14,7 @@ module.exports = async ({ p, log, shot, args }) => {
   } else {
     const on = (id, v) => p.evaluate(([id, v]) => { const L = window.__lv; const A = document.getElementById('al_' + id); A.checked = v; A.onchange({ target: A }); }, [id, v]), ck = () => p.evaluate(() => ['a_utero', 'a_pvm', 'a_pvf', 'a_pwt', 'a_pws', 'a_pwp', 'a_pwi', 'a_pp', 'a_pw', 'a_pb', 'a_pr', 'a_pu', 'a_pt', 'a_msig', 'a_wall', 'a_ret'].map((k) => k + ':' + (document.getElementById('al_' + k).checked ? 1 : 0)).join(' '));
     const cam = (o, t) => p.evaluate(([o, t]) => { const X = window.__tx; X.tCam.position.set(...o); X.tCtl.target.set(...t); X.tCtl.update(); }, [o, t]);
-    await st({ sex: 'm' }); await p.evaluate(async () => { document.getElementById('btnAtlas').click(); const t = performance.now(); while (performance.now() - t < 9000 && !document.getElementById('al_a_pp')) await new Promise((r) => setTimeout(r, 50)); }); log('入ったとき', await ck());
+    await st({ sex: 'm' }); await p.evaluate(async () => { window.__lv.openAtlas('abd'); const t = performance.now(); while (performance.now() - t < 9000 && !document.getElementById('al_a_pp')) await new Promise((r) => setTimeout(r, 50)); }); log('入ったとき', await ck());
     const go = async (n) => { await p.evaluate(async () => { const e = window.__lv; for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r)); document.getElementById('toast').classList.remove('show'); }); await shot(n); };
     for (const k of ['a_omen', 'a_si', 'a_mes']) await on(k, false);
     await on('a_pvm', true); await cam([0, 40, 48], [0, 2, 8]); log('男性の骨盤', await ck()); await go('pa_0');
@@ -22,5 +22,5 @@ module.exports = async ({ p, log, shot, args }) => {
     await p.evaluate(() => document.getElementById('tbWall').click()); log('腹壁ボタン 1 回目', await ck()); await p.evaluate(() => document.getElementById('tbWall').click()); log('腹壁ボタン 2 回目', await ck());
     await on('a_pwi', true); log('内側アプローチ', await ck()); for (const k of ['a_omen', 'a_si', 'a_mes', 'a_wall', 'a_ret']) await on(k, false); await cam([-20, 40, 20], [2, 2, 4]); await go('pa_3');
     await on('a_pvf', true); log('女性の骨盤', await ck()); for (const k of ['a_omen', 'a_si', 'a_mes']) await on(k, false); await on('a_pp', false); await cam([0, 40, 48], [0, 2, 8]); await go('pa_4');
-    await p.evaluate(() => document.getElementById('tbLap').click()); log('腹腔鏡へ', await cnt()); await at('pa_5', [Math.PI, 0.5, 5, 0]); }
+    await p.evaluate(() => { window.__lv.toMenu(); window.__lv.openLap(); }); log('腹腔鏡へ', await cnt()); await at('pa_5', [Math.PI, 0.5, 5, 0]); }
 };

@@ -1,7 +1,7 @@
 #!/bin/bash
-# 術式ガイドの共通形式の試験をまとめて流す（4 本ずつ並列。結果は log_f_*.txt）：./fin19.sh [組…]（1 名札と形式、2 重なりと公開版、3 完走とスマホの名札、4 確認項目と名札の点、5 中央の構造名との重なり・端末の向き・確認項目の操作）
+# 術式ガイドの共通形式の試験をまとめて流す（4 本ずつ並列。結果は log_f*_*.txt。環境変数 Q=0〜2 で画質を固定）：./fin19.sh [組…]（1 名札と形式、2 重なりと公開版、3 完走とスマホの名札、4 確認項目と名札の点、5 中央の構造名との重なり・端末の向き・確認項目の操作）
 cd "$(dirname "$0")"; export FRESH=1 PG=${PG:-fast.html}
-R() { local n=$1; shift; ( timeout 280 env "$@" > log_f_$n.txt 2>&1; echo "終了 $?" >> log_f_$n.txt ) & }
+R() { local n=$1; shift; ( timeout 280 env "$@" > log_f${Q}_$n.txt 2>&1; echo "終了 $?" >> log_f${Q}_$n.txt ) & }
 P="TOUCH=1 DPR=2"; for g in ${@:-1 2 3 4 5}; do case $g in
 1) R gl1 VP=1280x800 node r.cjs gl.cjs chole,tapp; R gl2 VP=1280x800 node r.cjs gl.cjs appe,sigm,tlh; R gl3 VP=1280x800 node r.cjs gl.cjs vr,vl; R fmt VP=900x560 node r.cjs fmt.cjs;;
 2) R narr1 VP=1200x750 node r.cjs narr.cjs; R narr2 $P VP=390x844 node r.cjs narr.cjs; R narr3 $P VP=844x390 node r.cjs narr.cjs; R pub node pub.cjs;;

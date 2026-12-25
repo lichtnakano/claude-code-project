@@ -1,7 +1,7 @@
 #!/bin/bash
-# 総合試験を 4 本ずつ並べて流す： ./reg.sh 組（1〜9）。結果は log_reg_*.txt
+# 総合試験を 4 本ずつ並べて流す： ./reg.sh 組（1〜9）。結果は log_reg*_*.txt（環境変数 Q=0〜2 で画質を固定）
 cd "$(dirname "$0")"; export RELOAD=1
-R() { local n=$1; shift; ( timeout 280 "$@" > log_reg_$n.txt 2>&1; echo "終了 $?" >> log_reg_$n.txt ) & }
+R() { local n=$1; shift; ( timeout 280 "$@" > log_reg${Q}_$n.txt 2>&1; echo "終了 $?" >> log_reg${Q}_$n.txt ) & }
 case $1 in
 1) R leakw node ev.cjs "$(cat leakw.js)"; R leak node ev.cjs "$(cat leak.js)"; R vleak env FRESH=1 VP=900x560 node r.cjs vleak.cjs; R sigk node sigk.cjs;;
 2) R views node look.cjs views 0 30; R pi1 node pi.cjs 0 18; R pi2 node pi.cjs 18 18; R pi3 node pi.cjs 36 30;;

@@ -1,9 +1,12 @@
-# 組み立てで作られるもの（./all.sh js）
+# 組み立てで作られるもの（./all.sh js・./all.sh split）
 /index.html
 /src/main.js
 /src/head.html
 /pack/lx_all.json
-/pack/data.txt
+/pack/data*.txt
+/pack/data*.t7
+/pack/main_*.js
+/dist/
 
 # 試験用のページと three.js、試験の記録と画像
 /srv18/

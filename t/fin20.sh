@@ -1,0 +1,16 @@
+#!/bin/bash
+# Version 20 で加えた部分の試験をまとめて流す（結果は log_v20_*.txt）。先に ./all.sh js と ./all.sh split を実行しておく： ./fin20.sh [組…]
+# 1 形のデータ・小腸の中心線と当たり判定の木の計算の値・動きの計算の値（Version 19 のページ srv18/v19fast.html があるとき）・モードを開く順番と当たり判定の木・モード別ビルド・WebGL のない端末　2 各モードを最初に開く（コマの時刻が前後する場合を含む）　3 モードの往復・画質の切り替え　4 自動調整・小窓・GPU の復帰・静止時（時間を測るので 1 本ずつ）　5 お手本の視野すべて（軽量・高精細）　6 小さな横画面での名札の置き直し（軽量・高精細）・ガイドの途中で画質を切り替えたときの名札　7 止まっているときに露出が落ち着き、描画が間引かれるか（3 段階の画質、腹腔の 21 視野と左右の胸腔）・モードを開いた直後の露出（軽量・標準）
+cd "$(dirname "$0")"; P=../pack
+R() { local n=$1; shift; ( timeout 290 env "$@" > log_v20_$n.txt 2>&1; echo "終了 $?" >> log_v20_$n.txt ) & }
+for g in ${@:-1 2 3 4 5 6 7}; do s=$(date +%s); case $g in
+1) R vf1 node $P/verify.mjs $P/lx_all.json ../src/tx.json $P/data_lx.txt $P/data_tx.txt; R vf2 node $P/verify.mjs $P/lx_all.json ../src/tx.json $P/data_lx_lap.t7 - fine; R vf3 node $P/verify.mjs $P/lx_all.json ../src/tx.json $P/data_lx_atlas.t7 $P/data_tx.t7 fine atlas; R nogl node nogl.cjs; R crv node crv.mjs 4000; R refit node refit.cjs fast.html; wait; [ -f ../srv18/v19fast.html ] && { R same node same.cjs v19fast.html fast.html; R same2 PRE=1 node same.cjs v19fast.html fast.html; R ubp node ubpart.cjs v19fast.html fast.html; wait; }; R leaf1 node leaf.cjs hub.html; R leaf2 node leaf.cjs fast.html; wait
+   for v in index lap vats atlas; do R split_$v node split.cjs $v; done; wait; R dcmp0 node dcmp.cjs 0; R dcmp1 node dcmp.cjs 1;;
+2) R cold0a node cold.cjs 0 1; R cold0b node cold.cjs 0 2; R lag0a LAG=500 node cold.cjs 0 1; R lag0b LAG=500 node cold.cjs 0 2; wait; R cold1a node cold.cjs 1 1; R cold1b node cold.cjs 1 2; wait; R cold2a node cold.cjs 2 1; R cold2b node cold.cjs 2 2;;
+3) R mode VP=600x400 node mode.cjs hub.html 2; wait; R sw1 node qual.cjs switch hub.html 腹腔鏡,胸腔鏡; R sw2 node qual.cjs switch hub.html 腹腔アトラス; R sw3 node qual.cjs switch hub.html 胸腔アトラス;;
+4) R q_cap1 node qual.cjs cap fast.html 腹腔鏡; R q_cap2 node qual.cjs cap fast.html 胸腔アトラス; wait; for k in auto inset ctx; do R q_$k node qual.cjs $k; wait; done; R rest FRESH=1 VP=320x200 Q=0 node r.cjs rest.cjs;;
+5) for q in 0 2; do for c in chole,appe,b1 tapp,b2,sigm vr,vl,tlh b3,f7,f8; do R lv${q}_${c%%,*} Q=$q FRESH=1 VP=1280x800 node r.cjs lvall.cjs $c; done; wait; done;;
+6) for q in 0 2; do for c in chole,tapp vl,tlh appe,vr sigm; do R fit${q}_${c%%,*} Q=$q FRESH=1 VP=667x331 TOUCH=1 DPR=2 PG=fast.html node r.cjs labfit.cjs $c; done; wait; done; for c in chole,tapp appe,sigm tlh vr vl; do R qlS_${c%%,*} Q=0 FRESH=1 VP=667x331 TOUCH=1 DPR=2 PG=fast.html node r.cjs qlab.cjs $c; done; wait; for c in chole,tapp appe,sigm tlh vr vl; do R qlL_${c%%,*} Q=0 FRESH=1 VP=1280x800 PG=fast.html node r.cjs qlab.cjs $c; done;;
+7) for q in 2 1 0; do for v in 0-6 7-13 14-20; do R st${q}_$v Q=$q FRESH=1 VP=120x80 node r.cjs steady.cjs $v; done; wait; done; for q in 0 1 2; do R st${q}_tho Q=$q FRESH=1 VP=120x80 node r.cjs steady.cjs R,L; done; wait; for q in 1 0; do for c in sigm,vl chole,tapp vr,appe tlh; do R ex${q}_${c%%,*} node expo.cjs $q $c; done; wait; done;;
+esac; wait; echo "組$g $(( $(date +%s) - s ))秒"; done
+for f in log_v20_*.txt; do echo "$f　$(grep -h "問題\|例外\|errors\|不一致\|違い\|NG\|欠け" $f | tail -n 2 | paste -sd' ' | cut -c1-300)　$(tail -n 1 $f)"; done

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LAP VIEW モードの選択</title>
+<style>
+:root{--accent:#8b3cf7;--accent-2:#a78bfa;--bg:#06060f;--card:#0e1020;--line:#262a3d;--muted:#9aa1b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:#eef0f6;font-family:'Noto Sans JP','Hiragino Sans','Yu Gothic UI',system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:30px 16px}
+.panel{width:min(980px,100%);background:#0b0c1a;border:1px solid var(--line);border-radius:22px;padding:34px 38px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px}
+.kick{color:var(--accent-2);font-weight:900;letter-spacing:.12em;font-size:13px;margin-top:22px}
+h1{font-size:42px;font-weight:900;line-height:1.2;margin:10px 0 14px}
+.lead{font-size:15px;line-height:1.9;color:#d2d5e2;max-width:760px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:24px}
+.mc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px 18px;display:flex;flex-direction:column}
+.mc.main{border-color:#5b3bb0;background:linear-gradient(160deg,#1b1440,var(--card) 62%)}
+.mc h2{font-size:19px;font-weight:900;line-height:1.4;display:flex;align-items:center;gap:10px}
+.mc h2 i{font-style:normal;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#2a1d52,#1a2240 60%,#123a35);border:1px solid #2f2d55;font-size:18px}
+.mc p{font-size:13px;color:#b9bdd0;line-height:1.75;margin:8px 0 12px;flex:1}
+.go{display:flex;gap:8px}
+.go a{flex:1;min-width:0;text-align:center;text-decoration:none;font-size:14.5px;font-weight:700;line-height:1.4;color:#fff;background:var(--accent);border-radius:12px;padding:11px 10px}
+.go a:hover{filter:brightness(1.12)}.go a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.go small{display:block;font-size:11px;font-weight:400;color:#e4d7ff;margin-top:2px}
+.foot{font-size:12px;line-height:1.9;color:var(--muted);margin-top:20px}
+.foot a{color:var(--accent-2)}
+@media (max-width:820px){.grid{grid-template-columns:1fr}h1{font-size:32px}.panel{padding:24px 18px}}
+@media (max-width:389px){h1{font-size:7.5vw}}
+</style>
+</head>
+<body>
+<main class="panel">
+  @@BRAND@@
+  <div class="kick">腹腔鏡・胸腔鏡の視野トレーナー · Z-Anatomy / BodyParts3D</div>
+  <h1>使うモードだけを<br>読み込む。</h1>
+  <p class="lead">腹腔と胸腔の 3D モデルを、モードごとの 3 つのページに分けた版です。選んだページだけを読み込むので、1 回の読み込みは最大でも約 @@MAX@@ MB です。画質は、どのページでも軽量・標準・高精細から選べます。</p>
+  <div class="grid">
+    <section class="mc main"><h2><i>🎓</i>術式・学習</h2>
+      <p>スコープ操作の基礎、胆嚢摘出術・虫垂切除術・TAPP・S状結腸切除術・子宮全摘術、胸腔鏡を、解説・実践課題・確認問題で学びます。</p>
+      <div class="go"><a href="lap.html?m=learn">基礎と腹部の術式<small>lap.html</small></a><a href="vats.html?m=learn">胸腔鏡の視野<small>vats.html</small></a></div></section>
+    <section class="mc"><h2><i>🔭</i>腹腔鏡シミュレーター</h2>
+      <p>臍部などのポートから腹腔と骨盤を自由に観察します。体位、大網、胆嚢の挙上、虫垂間膜、骨盤側壁・鼠径部・S状結腸間膜の内側の展開を試せます。</p>
+      <div class="go"><a href="lap.html">腹腔鏡を開く<small>lap.html　@@LAP@@ MB</small></a></div></section>
+    <section class="mc"><h2><i>🩺</i>胸腔鏡シミュレーター</h2>
+      <p>側臥位・片肺換気で、肋間のポートから左右の胸腔を自由に観察します。</p>
+      <div class="go"><a href="vats.html">胸腔鏡を開く<small>vats.html　@@VATS@@ MB</small></a></div></section>
+    <section class="mc"><h2><i>🧭</i>3D 解剖アトラス</h2>
+      <p>腹腔・骨盤と胸腔を体の外から回して観察し、構造ごとの選択・表示切替・透明度・説明で位置関係を確かめます。</p>
+      <div class="go"><a href="atlas.html">アトラスを開く<small>atlas.html　@@ATLAS@@ MB</small></a></div></section>
+  </div>
+  <p class="foot">このファイル（index.html）と lap.html・vats.html・atlas.html を同じフォルダに置いて使います。3D 表示の部品（three.js）と文字の書体はインターネットから読み込みます。学習の記録と設定は、このブラウザーの中だけに保存します。<br>形状データ：Z-Anatomy（<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja">CC BY-SA 4.0</a>）、BodyParts3D, © The Database Center for Life Science（<a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 JP</a>）をもとに作成。「作図」と記した構造は、データにないため位置関係から描いたものです。</p>
+</main>
+</body>
+</html>

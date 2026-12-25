@@ -4,7 +4,7 @@ const { chromium } = require('./pw.cjs'), [kind, a, n] = [process.argv[2], +proc
 (async () => {
   const b = await chromium.connectOverCDP('http://localhost:9333'), ctx = await b.newContext({ viewport: { width: 300, height: 190 } }), p = await ctx.newPage(), errs = [], t0 = Date.now();
   p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto('' + (process.env.PG || 'http://localhost:8765/fast.html') + ''); await p.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 60000 }); await p.evaluate(() => { const L = window.__lv; L.start(); L.composer.render = () => {}; L.renderer.render = () => {}; });          // 描画だけを止め、動きの計算は実時間で進める
+  await p.goto('' + (process.env.PG || 'http://localhost:8765/fast.html') + ''); await p.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 60000 }); await p.evaluate(() => { const L = window.__lv; L.start(); if (L.composer) L.composer.render = () => {}; L.renderer.render = () => {}; });          // 描画だけを止め、動きの計算は実時間で進める
   console.log('読み込み', ((Date.now() - t0) / 1000).toFixed(1) + 's');
   for (let i = a; i < a + n; i++) {
     const r = await p.evaluate(async ([kind, i]) => {

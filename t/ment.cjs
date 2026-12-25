@@ -1,0 +1,3 @@
+// 入口の画面を撮る：node ment.cjs ページ 幅x高さ 出力.png
+const { chromium } = require('./pw.cjs'), [pg, vp, out] = process.argv.slice(2), [w, h] = vp.split('x').map(Number);
+(async () => { const b = await chromium.connectOverCDP(''), p = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1.5, ...(w < 500 ? { hasTouch: true, isMobile: true } : {}) })).newPage(); await p.goto('http://localhost:8765/' + pg); await p.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 100000 }); await p.waitForTimeout(500); await p.screenshot({ path: out, timeout: 200000 }); process.exit(0); })().catch((e) => { console.error(String(e).slice(0, 300)); process.exit(1); });

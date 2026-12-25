@@ -17,8 +17,8 @@ const { chromium } = require('./pw.cjs'), W15 = __dirname + '/../', part = proce
       await p.click('#tbWall'); await W(300); log('胸壁ボタン', { 表示: (await st()).表示 }); await p.click('#tbLabels'); await W(500); log('名前', await ev(() => document.querySelectorAll('#tlabels > *').length));
       await p.click('#tbReset'); await W(600); log('リセット', await st()); await p.screenshot({ path: W15 + 'th_at2.png' });
       await p.keyboard.press('KeyI'); await p.keyboard.press('KeyP'); await W(400); log('アトラスで I・P キー（腹腔の状態は変わらないはず）', await ev(() => ({ AP: window.__lv.AP.on, GB: window.__lv.GB.stage })));
-      await ev(() => window.__tx.enterAtlas('abd')); await p.waitForFunction(() => window.__tx.A && window.__tx.A.kind === 'abd', null, { timeout: 60000 }); await W(600); log('腹腔アトラスへ', await vis(['tbLung', 'tbWall', 'tbLungV', 'tbLap'])); await p.screenshot({ path: W15 + 'th_at3.png' });
-      await p.click('#tbLap'); await W(500); await ev(() => window.__lv.start()); await W(500); log('腹腔鏡へ', { ...await vis(['tbGB', 'btnList', 'hudBL', 'inset', 'tbarT']), 中央: await ev(() => document.getElementById('center').textContent) }); await p.screenshot({ path: W15 + 'th_at4.png' });
+      await ev(() => window.__tx.enterAtlas('abd')); await p.waitForFunction(() => window.__tx.A && window.__tx.A.kind === 'abd', null, { timeout: 60000 }); await W(600); log('腹腔アトラスへ', await vis(['tbLung', 'tbWall', 'tbLungV', 'tbAtA'])); await p.screenshot({ path: W15 + 'th_at3.png' });
+      await p.click('#tbMenuT'); await W(500); await ev(() => window.__lv.start()); await W(500); log('腹腔鏡へ', { ...await vis(['tbGB', 'btnList', 'hudBL', 'inset', 'tbarT']), 中央: await ev(() => document.getElementById('center').textContent) }); await p.screenshot({ path: W15 + 'th_at4.png' });
     } else {
       await ev(() => { window.__lv.start(); window.__lv.goView(9); }); await W(2500); log('虫垂を展開してから胸腔鏡へ', await ev(() => ({ AP: window.__lv.AP.on })));
       await ev(() => window.__vats.enterVats('r')); await p.waitForFunction(() => document.body.classList.contains('vats'), null, { timeout: 70000 }); await W(1500);
