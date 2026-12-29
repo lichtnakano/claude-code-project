@@ -1,0 +1,394 @@
+{
+ "generatedBy": "pipeline/textures/build.py",
+ "generatedOn": "2026-12-29",
+ "datasets": {
+  "DSAD": {
+   "id": "DSAD",
+   "title": "The Dresden Surgical Anatomy Dataset for Abdominal Organ Segmentation in Surgical Data Science",
+   "authors": "Carstens M, Rinner FM, Bodenstedt S, Jenke AC, Weitz J, Distler M, Speidel S, Kolbinger FR",
+   "citation": "Sci Data. 2023;10(1):3",
+   "doi": "10.1038/s41597-022-01719-2",
+   "url": "https://doi.org/10.1038/s41597-022-01719-2",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "conditions": [
+    "論文の記載：non-commercial usage under the Creative Commons Attribution CC-BY",
+    "画像とともに保管されていた説明書の記載：CC BY 4.0、商用利用可",
+    "両者の記載が食い違うため、有償で配布する前に原著者へ確認する"
+   ],
+   "frames": "症例番号_画像番号（手元の ZIP でのファイル名 dsad__pXX_YY.jpg に対応する）"
+  }
+ },
+ "changes": "反射・照明むら・起伏の陰を除き、複数の写真の一部を回転・裏返しして貼り合わせ、固有色・法線・粗さ・遮蔽の画像に変換した。",
+ "textures": {
+  "liver": {
+   "name": "肝臓（実質・グリソン被膜）",
+   "files": [
+    "1024/liver_albedo.webp",
+    "1024/liver_normal.webp",
+    "1024/liver_roughness.webp",
+    "1024/liver_ao.webp",
+    "512/liver_albedo.webp",
+    "512/liver_normal.webp",
+    "512/liver_roughness.webp",
+    "512/liver_ao.webp"
+   ],
+   "dataset": "DSAD",
+   "license": "CC BY 4.0",
+   "cases": 2,
+   "frames": [
+    {
+     "id": "p25_28",
+     "sha256": "98b7e099736fe2b367c373670c64f3bf762b69a5de5e03c14bd5c8a1c96347b6"
+    },
+    {
+     "id": "p25_14",
+     "sha256": "b8c8450cbfb0dad14ed178df62aa1d9f00ded4f893bb1ae156fc9cf3992601de"
+    },
+    {
+     "id": "p25_26",
+     "sha256": "2c3b6e2bf6d591729fa71215dcb43af9e05372d8d61d34ae5605abeb42f8c397"
+    },
+    {
+     "id": "p25_30",
+     "sha256": "286617182cb5d9b985714fc6265168fa0259f419e16d0138cb486ad893ff2b24"
+    },
+    {
+     "id": "p03_02",
+     "sha256": "f8de98352b29233a2284c0b293600be066d015b2f06d9c5bd22d65f7d3a13f98"
+    },
+    {
+     "id": "p03_05",
+     "sha256": "22233ac7ee3a7f746ed423eeec258c71e57abe3ee367142772dc5956508a72b5"
+    }
+   ]
+  },
+  "gallbladder": {
+   "name": "胆嚢（漿膜）",
+   "files": [
+    "1024/gallbladder_albedo.webp",
+    "1024/gallbladder_normal.webp",
+    "1024/gallbladder_roughness.webp",
+    "1024/gallbladder_ao.webp",
+    "512/gallbladder_albedo.webp",
+    "512/gallbladder_normal.webp",
+    "512/gallbladder_roughness.webp",
+    "512/gallbladder_ao.webp"
+   ],
+   "dataset": "DSAD",
+   "license": "CC BY 4.0",
+   "cases": 1,
+   "frames": [
+    {
+     "id": "p03_61",
+     "sha256": "cf4f4b515794a1fa934155c41ba0574fdb4ba52839970f352d4118d15cc0c021"
+    },
+    {
+     "id": "p03_60",
+     "sha256": "f882b29b86e88d0c34c6e411405f7763406e73d657ca314ce4bdb64228138a39"
+    },
+    {
+     "id": "p03_56",
+     "sha256": "4f3f2082aee281a7d2fed7fbbe66fd27aea53166625263785395ccc6cb8000c7"
+    },
+    {
+     "id": "p03_64",
+     "sha256": "72a7d4397e60a3c436122accf1308f3e160cd53657916cc6d9b2ef70f48e2ebb"
+    },
+    {
+     "id": "p03_58",
+     "sha256": "22a0a7fd45d710e80ae42c31e11ede209eec930a5724cf4c897cada2f73267a5"
+    },
+    {
+     "id": "p03_62",
+     "sha256": "a80caea1a867f56c6d5684d367996d814c543b30927ea5b0e1a5d5056352fd5e"
+    },
+    {
+     "id": "p03_44",
+     "sha256": "95f2f5fb0858a83b3d6d17a9e87d8d507c3d977eb3cae31bde89cd88acc4c22c"
+    }
+   ]
+  },
+  "serosa": {
+   "name": "胃・腸管（漿膜と血管走行）",
+   "files": [
+    "1024/serosa_albedo.webp",
+    "1024/serosa_normal.webp",
+    "1024/serosa_roughness.webp",
+    "1024/serosa_ao.webp",
+    "512/serosa_albedo.webp",
+    "512/serosa_normal.webp",
+    "512/serosa_roughness.webp",
+    "512/serosa_ao.webp"
+   ],
+   "dataset": "DSAD",
+   "license": "CC BY 4.0",
+   "cases": 6,
+   "frames": [
+    {
+     "id": "p24_19",
+     "sha256": "8ef79a750c17fd178777e5b51cc0c15954fd72432d8b2e0349dddd9842dd45c3"
+    },
+    {
+     "id": "p08_16",
+     "sha256": "13825c63c82f314ff7b4f45530d152c4d1855fde0f57ebbdd482d1655d7c9df6"
+    },
+    {
+     "id": "p29_14",
+     "sha256": "a1e276443024d425dec8ccfdf9214b3697c0810f889b1b760ed3fd61d83b332e"
+    },
+    {
+     "id": "p25_12",
+     "sha256": "9198c5592211eb945b337a121ad96ef68b4314417a4ab156c2a14f1535cf9649"
+    },
+    {
+     "id": "p25_06",
+     "sha256": "75f651a19ad5b0861e7a4d103b2d1f2ea209efbf930aa3b936ff410c09249d63"
+    },
+    {
+     "id": "p25_04",
+     "sha256": "a882769f6a88460aa93bb93db842e889fed9b158c1dd5adfb3d33ab408c77785"
+    },
+    {
+     "id": "p25_26",
+     "sha256": "2c3b6e2bf6d591729fa71215dcb43af9e05372d8d61d34ae5605abeb42f8c397"
+    },
+    {
+     "id": "p02_46",
+     "sha256": "d3c0f64229e281d0d96989999cd287ac736568eea9c91243efd8329f2c0c5c29"
+    },
+    {
+     "id": "p03_18",
+     "sha256": "a37e889eab1ee6932b2dbd5cd3714fbf50d4e3ffc6a5a39c267dbbc0f03bd7aa"
+    },
+    {
+     "id": "p03_26",
+     "sha256": "9f3d823e001e4995fe720249144e86e3c5a9df21503cff192ba4f780928fae57"
+    }
+   ]
+  },
+  "fat": {
+   "name": "大網・腸間膜の脂肪",
+   "files": [
+    "1024/fat_albedo.webp",
+    "1024/fat_normal.webp",
+    "1024/fat_roughness.webp",
+    "1024/fat_ao.webp",
+    "512/fat_albedo.webp",
+    "512/fat_normal.webp",
+    "512/fat_roughness.webp",
+    "512/fat_ao.webp"
+   ],
+   "dataset": "DSAD",
+   "license": "CC BY 4.0",
+   "cases": 7,
+   "frames": [
+    {
+     "id": "p22_27",
+     "sha256": "c6961c112e1218151a9223cb2418ebdcbfacfc6745e0edb1bab59671f1bb4530"
+    },
+    {
+     "id": "p11_27",
+     "sha256": "d953f9d2208681d49d9e57e2d9d960f46885c285db241b33654bb44810753149"
+    },
+    {
+     "id": "p11_43",
+     "sha256": "5b44eb58651cea81a12df8ae140187d3569bc86c588af8179a5fa9b0d70972a8"
+    },
+    {
+     "id": "p11_45",
+     "sha256": "98405ecd89f2969110f28b0530518f40c238aeb46a9452b06cfe9b056961ea1e"
+    },
+    {
+     "id": "p11_46",
+     "sha256": "a660436cc4b2e9b3fe44222f937a61bedfde3abcd2b0913b06cc156b03f6f744"
+    },
+    {
+     "id": "p16_31",
+     "sha256": "67eecced14f3fed27bfa33aef2a6029c33092108bbb0ee03f61cab31877760cf"
+    },
+    {
+     "id": "p16_30",
+     "sha256": "b771e9c8d7f214e2326ecd77611e64236b184c7de4890e5baeaa1e5163d952b1"
+    },
+    {
+     "id": "p20_42",
+     "sha256": "020d042eef1eaac1e3981d1ea0e2c8ce3c3458b3af7e9305e9725c271a60dc75"
+    },
+    {
+     "id": "p31_35",
+     "sha256": "060887e426c27b63bf7cc2d81ea320fa3215bc5c9f508a08fc37f4842a31eecf"
+    },
+    {
+     "id": "p11_31",
+     "sha256": "cf9506d0ea5747c95535521151f13abd85269ce14f66017a7dfa07d784424647"
+    },
+    {
+     "id": "p22_66",
+     "sha256": "88a143cc571879a7618b0f7e5197213f12cd80837db7d88d9ad5f736f372bd0e"
+    },
+    {
+     "id": "p27_40",
+     "sha256": "2368955e2fd653489370662525ca3cc88d6ad60a471607296c17750eb9059e7c"
+    },
+    {
+     "id": "p10_05",
+     "sha256": "a466a493e7d92f616f2bfda35a8c3fe76107112dc2ff68e96465b4939a9a8529"
+    }
+   ]
+  },
+  "peritoneum": {
+   "name": "腹壁・腹膜",
+   "files": [
+    "1024/peritoneum_albedo.webp",
+    "1024/peritoneum_normal.webp",
+    "1024/peritoneum_roughness.webp",
+    "1024/peritoneum_ao.webp",
+    "512/peritoneum_albedo.webp",
+    "512/peritoneum_normal.webp",
+    "512/peritoneum_roughness.webp",
+    "512/peritoneum_ao.webp"
+   ],
+   "dataset": "DSAD",
+   "license": "CC BY 4.0",
+   "cases": 5,
+   "frames": [
+    {
+     "id": "p25_42",
+     "sha256": "fdb59d284812d1fc5d0b8e37821636290f8d715dbbf8276c066d473b53cdc788"
+    },
+    {
+     "id": "p25_40",
+     "sha256": "96e933fbdfb633e42746031bebcaf376178b946f1f6cd0e97ccb3a81fcfff5f8"
+    },
+    {
+     "id": "p30_30",
+     "sha256": "59507c85e79eb33b447547a39b77a583c9230cdd0567df74c39891183b6883df"
+    },
+    {
+     "id": "p30_29",
+     "sha256": "2051b3c963e75e2d269cc4f8ead3c7757b82a44c79bef18f8797d08bd7d86081"
+    },
+    {
+     "id": "p26_08",
+     "sha256": "e6d91d8c325fd54c137f3c735fe430d716469a445259b21cfe75c561b1e646b3"
+    },
+    {
+     "id": "p26_02",
+     "sha256": "7727e4af2ac38a27be01b34072377871e5b414b1f67d616142d53a239cc946f8"
+    },
+    {
+     "id": "p20_63",
+     "sha256": "c9c7237ceed1a6d75a6dbf280fdffe13b1b6b21c2911304a884b80cbc79f474c"
+    },
+    {
+     "id": "p02_17",
+     "sha256": "3dd6c283f1762ebeeeee20fef3866b94126b5f456c5cd64437e9f985123e8016"
+    }
+   ]
+  },
+  "areolar": {
+   "name": "結合組織・剥離層（疎性結合組織）",
+   "files": [
+    "1024/areolar_albedo.webp",
+    "1024/areolar_normal.webp",
+    "1024/areolar_roughness.webp",
+    "1024/areolar_ao.webp",
+    "512/areolar_albedo.webp",
+    "512/areolar_normal.webp",
+    "512/areolar_roughness.webp",
+    "512/areolar_ao.webp"
+   ],
+   "dataset": "DSAD",
+   "license": "CC BY 4.0",
+   "cases": 4,
+   "frames": [
+    {
+     "id": "p29_06",
+     "sha256": "7e48bca2a00ee7ca507ffcc7ec50299930cab5ef2c7b754f2cbf2c5606128894"
+    },
+    {
+     "id": "p18_48",
+     "sha256": "dc4e319342e749add40ad723a2c151cbaadf8cf389e4ee99e2d863df204dae15"
+    },
+    {
+     "id": "p31_44",
+     "sha256": "1cd551f6abee430bb6fb07f6ac789aae5bffe0cb7ffe400a95b0569dd9577600"
+    },
+    {
+     "id": "p02_03",
+     "sha256": "97a95e4f801770c2678f0896e5cdd49d56d48e20aefb211ec4b75bdb102a421b"
+    },
+    {
+     "id": "p31_62",
+     "sha256": "d60ea4102741b81401ab1ef21783b4a8128a61f9ce3632b1475cd514f6116995"
+    }
+   ]
+  },
+  "vessel": {
+   "name": "血管（動静脈の外膜）",
+   "files": [
+    "1024/vessel_albedo.webp",
+    "1024/vessel_normal.webp",
+    "1024/vessel_roughness.webp",
+    "1024/vessel_ao.webp",
+    "512/vessel_albedo.webp",
+    "512/vessel_normal.webp",
+    "512/vessel_roughness.webp",
+    "512/vessel_ao.webp"
+   ],
+   "dataset": "DSAD",
+   "license": "CC BY 4.0",
+   "cases": 2,
+   "frames": [
+    {
+     "id": "p11_12",
+     "sha256": "a14376ad63e4ca1fad7b7850bef41cfc2a0e4ae13a6ee73e21da0a01913d591e"
+    },
+    {
+     "id": "p11_14",
+     "sha256": "3f169aa0634d1591691e0b340caffcb99510d86e6bc1f8c9e825ef79064bf61f"
+    },
+    {
+     "id": "p11_13",
+     "sha256": "41049882d8b29eb31bf7c7b9f8861cd6063ab09c6129c6c9e14f5bd6b0e26570"
+    },
+    {
+     "id": "p02_18",
+     "sha256": "2e38b0dd60f9abb5da0938a2d92ce9b97d6fbbbfd5d021ffe4d1f7453e3d438c"
+    },
+    {
+     "id": "p02_17",
+     "sha256": "3dd6c283f1762ebeeeee20fef3866b94126b5f456c5cd64437e9f985123e8016"
+    }
+   ]
+  }
+ },
+ "notUsed": [
+  {
+   "id": "CholecSeg8k",
+   "license": "CC BY-NC-SA 4.0",
+   "reason": "非商用・継承の条件が、形状データの CC BY-SA と両立しない"
+  },
+  {
+   "id": "Endoscapes",
+   "license": "CC BY-NC-SA 4.0",
+   "reason": "同上"
+  },
+  {
+   "id": "GLENDA",
+   "license": "CC BY-NC 4.0",
+   "reason": "非商用の条件が、形状データの CC BY-SA と両立しない"
+  },
+  {
+   "id": "GynSurg",
+   "license": "CC BY-NC 4.0（論文は CC BY-NC-ND）",
+   "reason": "非商用・改変禁止の条件がある"
+  },
+  {
+   "id": "L3D・胃切除の画像",
+   "license": "確認できず",
+   "reason": "利用条件を確認できない"
+  }
+ ]
+}

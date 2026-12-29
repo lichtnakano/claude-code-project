@@ -1,0 +1,16 @@
+// 三角形の集まりを格子に登録し、点からいちばん近い面までの距離を求める
+const CELL = 0.4;
+/** items: [{ id, pos（cm）, idx }]、reach：調べる距離の上限（cm） */
+export function surfaceGrid(items, reach) {
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const m of items) for (let i = 0; i < m.pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], m.pos[i]); hi[i % 3] = Math.max(hi[i % 3], m.pos[i]); }
+  const N = [0, 1, 2].map((k) => Math.max(1, Math.ceil((hi[k] - lo[k]) / CELL) + 1)), cells = new Map(), c = (v, k) => Math.max(0, Math.min(N[k] - 1, Math.floor((v - lo[k]) / CELL)));
+  items.forEach((m, mi) => { for (let t = 0; t < m.idx.length; t += 3) { const a = [0, 1, 2].map((k) => c(Math.min(m.pos[3 * m.idx[t] + k], m.pos[3 * m.idx[t + 1] + k], m.pos[3 * m.idx[t + 2] + k]), k)), b = [0, 1, 2].map((k) => c(Math.max(m.pos[3 * m.idx[t] + k], m.pos[3 * m.idx[t + 1] + k], m.pos[3 * m.idx[t + 2] + k]), k)); for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) { const h = (x * N[1] + y) * N[2] + z; let q = cells.get(h); if (!q) cells.set(h, q = []); q.push(mi, t); } } });
+  const point = (px, py, pz, P, I, t) => { const a = 3 * I[t], b = 3 * I[t + 1], d = 3 * I[t + 2], ax = P[a], ay = P[a + 1], az = P[a + 2], abx = P[b] - ax, aby = P[b + 1] - ay, abz = P[b + 2] - az, acx = P[d] - ax, acy = P[d + 1] - ay, acz = P[d + 2] - az, apx = px - ax, apy = py - ay, apz = pz - az;   // Ericson, Real-Time Collision Detection 5.1.5
+    const d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz; let v, w; const d3 = d1 - (abx * abx + aby * aby + abz * abz), d4 = d2 - (acx * abx + acy * aby + acz * abz), d5 = d1 - (abx * acx + aby * acy + abz * acz), d6 = d2 - (acx * acx + acy * acy + acz * acz), vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+    if (d1 <= 0 && d2 <= 0) { v = 0; w = 0; } else if (d3 >= 0 && d4 <= d3) { v = 1; w = 0; } else if (vc <= 0 && d1 >= 0 && d3 <= 0) { v = d1 / (d1 - d3); w = 0; } else if (d6 >= 0 && d5 <= d6) { v = 0; w = 1; } else if (vb <= 0 && d2 >= 0 && d6 <= 0) { v = 0; w = d2 / (d2 - d6); } else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + (d5 - d6)); v = 1 - w; } else { const q = 1 / (va + vb + vc); v = vb * q; w = vc * q; }
+    return Math.hypot(apx - v * abx - w * acx, apy - v * aby - w * acy, apz - v * abz - w * acz); };
+  const n = Math.ceil(reach / CELL);
+  /** skip と同じ id の構造は除く。best より近い面がなければ best を返す */
+  const distance = (x, y, z, skip, best = reach) => { const X = Math.floor((x - lo[0]) / CELL), Y = Math.floor((y - lo[1]) / CELL), Z = Math.floor((z - lo[2]) / CELL); for (let r = 0; r <= n; r++) { if ((r - 1) * CELL > best) break; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) { if (Math.max(Math.abs(i), Math.abs(j), Math.abs(k)) !== r) continue; const a = X + i, b = Y + j, d = Z + k; if (a < 0 || b < 0 || d < 0 || a >= N[0] || b >= N[1] || d >= N[2]) continue; const q = cells.get((a * N[1] + b) * N[2] + d); if (!q) continue; for (let s = 0; s < q.length; s += 2) { const m = items[q[s]]; if (m.id === skip) continue; const e = point(x, y, z, m.pos, m.idx, q[s + 1]); if (e < best) best = e; } } } return best; };
+  return { distance };
+}

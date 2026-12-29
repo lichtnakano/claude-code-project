@@ -1,0 +1,33 @@
+{
+  "name": "lap-view",
+  "version": "21.0.0",
+  "private": true,
+  "description": "腹腔鏡手術の解剖と手順を学ぶ 3D 教材",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "pack": "node pipeline/geometry/pack.mjs",
+    "check": "npm run typecheck && npm run lint && npm run build && node tests/residue.mjs && node tests/budget.mjs",
+    "test": "playwright test -c tests/playwright.config.cjs --trace off"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "@types/three": "0.160.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "meshoptimizer": "1.3.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "vite": "8.4.6"
+  }
+}

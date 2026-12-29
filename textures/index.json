@@ -1,0 +1,184 @@
+{
+ "version": 1,
+ "sizes": [
+  1024,
+  512
+ ],
+ "tissues": {
+  "liver": {
+   "name": "肝臓（実質・グリソン被膜）",
+   "tileCm": 10,
+   "normalReach": 0.2,
+   "mean": [
+    0.2113,
+    0.0706,
+    0.0634
+   ],
+   "luminance": 0.1,
+   "bytes": {
+    "1024": {
+     "albedo": 23922,
+     "normal": 128724,
+     "roughness": 17672,
+     "ao": 6094
+    },
+    "512": {
+     "albedo": 8216,
+     "normal": 56982,
+     "roughness": 10046,
+     "ao": 2036
+    }
+   }
+  },
+  "gallbladder": {
+   "name": "胆嚢（漿膜）",
+   "tileCm": 7,
+   "normalReach": 0.2,
+   "mean": [
+    0.4003,
+    0.2094,
+    0.2097
+   ],
+   "luminance": 0.25,
+   "bytes": {
+    "1024": {
+     "albedo": 30272,
+     "normal": 131194,
+     "roughness": 18598,
+     "ao": 8532
+    },
+    "512": {
+     "albedo": 11178,
+     "normal": 60508,
+     "roughness": 10808,
+     "ao": 3596
+    }
+   }
+  },
+  "serosa": {
+   "name": "胃・腸管（漿膜と血管走行）",
+   "tileCm": 9,
+   "normalReach": 0.232,
+   "mean": [
+    0.5758,
+    0.2279,
+    0.2011
+   ],
+   "luminance": 0.3,
+   "bytes": {
+    "1024": {
+     "albedo": 42704,
+     "normal": 124390,
+     "roughness": 20304,
+     "ao": 9050
+    },
+    "512": {
+     "albedo": 16790,
+     "normal": 55658,
+     "roughness": 11160,
+     "ao": 3644
+    }
+   }
+  },
+  "fat": {
+   "name": "大網・腸間膜の脂肪",
+   "tileCm": 9,
+   "normalReach": 0.634,
+   "mean": [
+    0.6924,
+    0.2034,
+    0.1014
+   ],
+   "luminance": 0.3,
+   "bytes": {
+    "1024": {
+     "albedo": 81574,
+     "normal": 179844,
+     "roughness": 26538,
+     "ao": 27926
+    },
+    "512": {
+     "albedo": 32664,
+     "normal": 84956,
+     "roughness": 15246,
+     "ao": 13532
+    }
+   }
+  },
+  "peritoneum": {
+   "name": "腹壁・腹膜",
+   "tileCm": 9,
+   "normalReach": 0.2,
+   "mean": [
+    0.4138,
+    0.141,
+    0.1545
+   ],
+   "luminance": 0.2,
+   "bytes": {
+    "1024": {
+     "albedo": 38268,
+     "normal": 153896,
+     "roughness": 18612,
+     "ao": 9284
+    },
+    "512": {
+     "albedo": 14094,
+     "normal": 71526,
+     "roughness": 11310,
+     "ao": 3694
+    }
+   }
+  },
+  "areolar": {
+   "name": "結合組織・剥離層（疎性結合組織）",
+   "tileCm": 6,
+   "normalReach": 0.401,
+   "mean": [
+    0.6535,
+    0.2344,
+    0.1854
+   ],
+   "luminance": 0.32,
+   "bytes": {
+    "1024": {
+     "albedo": 69530,
+     "normal": 183388,
+     "roughness": 22156,
+     "ao": 19508
+    },
+    "512": {
+     "albedo": 28988,
+     "normal": 87124,
+     "roughness": 13074,
+     "ao": 8958
+    }
+   }
+  },
+  "vessel": {
+   "name": "血管（動静脈の外膜）",
+   "tileCm": 3.2,
+   "normalReach": 0.2,
+   "mean": [
+    0.276,
+    0.114,
+    0.1359
+   ],
+   "luminance": 0.15,
+   "bytes": {
+    "1024": {
+     "albedo": 45396,
+     "normal": 177458,
+     "roughness": 16654,
+     "ao": 9662
+    },
+    "512": {
+     "albedo": 16626,
+     "normal": 81556,
+     "roughness": 9232,
+     "ao": 3706
+    }
+   }
+  }
+ }
+}
