@@ -6,7 +6,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { createHash } fr
 import { STRUCTURES, PARTS } from './structures.mjs'; import { writeGLB } from './glb.mjs';
 const { STATES } = createRequire(import.meta.url)('./states.cjs'), [src, out] = process.argv.slice(2);
 const dec = (s, T) => { const b = Buffer.from(s, 'base64'); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-const uid = (m) => (m.key === 'grasp' ? 'grasp|' + m.ja : m.id ? m.key + '|' + m.id : m.key), partIds = [...new Set(Object.values(PARTS).map((p) => p.id))], shapes = new Map(), marks = {}, seen = new Set();
+const uid = (m) => (m.key === 'grasp' ? 'grasp|' + m.ja : m.id ? m.key + '|' + m.id : m.key), partIds = [...new Set(Object.keys(PARTS).filter((k) => !k.includes('|')).map((k) => PARTS[k].id))], shapes = new Map(), marks = {}, seen = new Set();
 
 for (const [proc, st] of Object.entries(STATES)) for (const name of Object.keys(st)) {
   const state = proc + '.' + name, r = JSON.parse(fs.readFileSync(path.join(src, `${proc}_${name}.json`))), by = new Map(); for (const m of r.list) { const u = uid(m); if (!by.has(u)) by.set(u, []); by.get(u).push(m); seen.add(u); }

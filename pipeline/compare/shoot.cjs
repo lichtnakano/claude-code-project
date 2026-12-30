@@ -8,12 +8,12 @@ stage({ width: 1440, height: 960 }, async (page) => {
   fs.mkdirSync(OUT, { recursive: true });
   const shot = async (name) => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(OUT, name) }); };
   for (const v of [...scenes, ...closeups]) {
-    await page.evaluate(async (v) => { await globalThis.engine.open(v.proc, v.state, v.view); }, v);
+    await page.evaluate(async (v) => { await globalThis.engine.open(v.proc, { state: v.state }, v.view); }, v);
     await page.waitForFunction(() => globalThis.engine.settled, null, { timeout: 60000 });
     await shot(`${v.id}.png`);
     // 色の代わりに、組織の番号（赤）と、カメラからの距離 cm の整数部（緑）・小数部（青）を描く
     await page.evaluate((names) => { const { engine } = globalThis; engine.model.root.traverse((o) => { if (!o.isMesh || o.renderOrder < 0) return; const own = [o.material].flat(), cord = own.length === 1 && own[0].name === 'areolar';      // 神経や尿管は、結合組織のテクスチャを使う細い構造で、剥離層の代表にはしない
-      for (const m of own) { m.fragmentShader = m.fragmentShader.replace(/oColor = vec4\(1\.14[^\n]*\n/, `float id = ${cord ? 0 : names.indexOf(m.name) + 1}.0;\n#ifdef BLEND\nif (k > 0.5) id = ${names.indexOf('fat') + 1}.0;\n#endif\noColor = vec4(id / 255.0, floor(d) / 255.0, fract(d), 1.0);\n`); m.needsUpdate = true; } }); engine.invalidate(); }, TISSUES);
+      for (const m of own) { m.fragmentShader = m.fragmentShader.replace(/oColor = vec4\(shown[^\n]*\n/, `float id = ${cord ? 0 : names.indexOf(m.name) + 1}.0;\n#ifdef BLEND\nif (k > 0.5) id = ${names.indexOf('fat') + 1}.0;\n#endif\noColor = vec4(id / 255.0, floor(d) / 255.0, fract(d), 1.0);\n`); m.needsUpdate = true; } }); engine.invalidate(); }, TISSUES);
     await shot(`${v.id}_id.png`);
     console.log(v.id);
   }

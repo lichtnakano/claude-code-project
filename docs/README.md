@@ -2,7 +2,8 @@
 
 | Version | 報告 | 図 |
 |---|---|---|
-| 21（作成中） | [Phase 2：質感の調整と描画の軽量化](reports/修正報告_質感の調整と描画の軽量化_v21.md) | [組織の比較（V20・V21・実写）](figures/LAP_VIEW_v21_Phase2_組織の比較_v20・v21・実写.jpg)、[視野の比較](figures/LAP_VIEW_v21_Phase2_視野の比較_v20とv21.jpg)、[テクスチャと実写の比較](figures/LAP_VIEW_v21_Phase2_テクスチャと実写の比較.jpg)、[スマートフォンの画面](figures/LAP_VIEW_v21_Phase2_スマートフォン.jpg) |
+| 21（公開前） | [Phase 3：2 つのモードと 40 手順のガイド](reports/修正報告_2モードと手順ガイド_v21.md) | [代表的な視野](figures/LAP_VIEW_v21_代表的な視野.png)、[Version 20 との比較](figures/LAP_VIEW_v21_比較_v20とv21.png)、[40 手順の一覧](figures/LAP_VIEW_v21_Phase3_全手順.jpg)、[スマートフォンの画面](figures/LAP_VIEW_v21_Phase3_スマートフォン.jpg)、[組織の比較（V20・V21・実写）](figures/LAP_VIEW_v21_Phase3_組織の比較_v20・v21・実写.jpg)、[視野の比較（V20・V21・実写）](figures/LAP_VIEW_v21_Phase3_視野の比較_v20・v21・実写.jpg) |
+| | [Phase 2：質感の調整と描画の軽量化](reports/修正報告_質感の調整と描画の軽量化_v21.md) | [組織の比較（V20・V21・実写）](figures/LAP_VIEW_v21_Phase2_組織の比較_v20・v21・実写.jpg)、[視野の比較](figures/LAP_VIEW_v21_Phase2_視野の比較_v20とv21.jpg)、[テクスチャと実写の比較](figures/LAP_VIEW_v21_Phase2_テクスチャと実写の比較.jpg)、[スマートフォンの画面](figures/LAP_VIEW_v21_Phase2_スマートフォン.jpg) |
 | | [Phase 1：旧機能の削除と、実写画像からのテクスチャ生成](reports/修正報告_旧機能の削除と実写テクスチャ_v21.md) | [テクスチャと実写の比較](figures/LAP_VIEW_v21_テクスチャと実写の比較.jpg)、[Version 20 との比較](figures/LAP_VIEW_v21_Phase1_比較_v20とv21.jpg)、[スマートフォンの画面](figures/LAP_VIEW_v21_Phase1_スマートフォン.jpg) |
 | 20 | [描画の軽量化と、モード分割](reports/修正報告_軽量化とモード分割_v20.md) | [軽量と高精細の比較](figures/LAP_VIEW_v20_代表的な視野.png)、[Version 19 との比較](figures/LAP_VIEW_v20_比較_v19とv20.png) |
 | 19 | [胆嚢摘出術と TAPP の術式ガイドの統一](reports/修正報告_術式解説の統一_v19.md) | [ガイドの 12 段階](figures/LAP_VIEW_v19_代表的な視野.png)、[Version 18 との比較](figures/LAP_VIEW_v19_比較_v18とv19.png) |

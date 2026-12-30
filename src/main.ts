@@ -1,31 +1,50 @@
-import { PROCEDURES } from './procedures/index.ts';
-import { Engine } from './scene/engine.ts';
-import type { Procedure } from './types.ts';
+// 画面の切り替え。タイトル画面は本体だけで動き、3D の処理は、モードを選んだときに読み込む。
+import { find } from './ui/dom.ts';
+import { nameOf, routeOf, type Route } from './ui/route.ts';
+import type { Scope } from './ui/scope.ts';
+import { Title } from './ui/title.ts';
 
-const find = <T extends Element>(selector: string, kind: new () => T): T => { const e = document.querySelector(selector); if (!(e instanceof kind)) throw new Error(`${selector} がない`); return e; };
-const status = find('#status', HTMLElement), list = find('#list', HTMLElement), engine = new Engine(find('#view', HTMLCanvasElement), (message) => { status.textContent = message; });
+let route = routeOf(''), scope: Scope | null = null;
+const title = new Title((mode, procedure) => { move({ mode, procedure, step: 0 }); });
 
-async function choose(p: Procedure): Promise<void> {
-  status.textContent = '読み込み中';
-  for (const b of list.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === p.id));
-  try {
-    await engine.open(p.id, p.state, p.view);
-    status.textContent = '';
-    document.body.dataset.ready = p.id;
-  } catch (e) {
-    status.textContent = '読み込めませんでした。通信状態を確かめてください';
-    console.error(e);
+async function show(next: Route): Promise<void> {
+  route = next;
+  document.body.dataset.mode = next.mode;
+  if (next.mode === 'title') {
+    title.choose(next.procedure);
+    scope?.leave();
+    document.body.dataset.ready = 'title';
+    return;
   }
+  if (!scope) {
+    const status = find('#status', HTMLElement);
+    delete document.body.dataset.ready;
+    status.textContent = '読み込み中';
+    try {
+      const { Scope } = await import('./ui/scope.ts');
+      scope ??= new Scope((step) => { move({ ...route, step }, true); });
+    } catch (e) {
+      status.textContent = '3D を表示できませんでした。ページを読み込み直してください';
+      console.error(e);
+      return;
+    }
+    if (route !== next) return;      // 待つ間に、別の画面へ移っていた
+  }
+  await scope.show(next);
 }
 
-for (const p of PROCEDURES) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = p.title;
-  b.dataset.id = p.id;
-  b.addEventListener('click', () => { void choose(p); });
-  list.append(b);
+/** 画面を移り、URL の # 以降にも残す。手順の移動（replace）では、戻るボタンの履歴を増やさない */
+function move(next: Route, replace = false): void {
+  void show(next);
+  const url = `#${nameOf(next)}`;
+  if (replace) location.replace(url); else location.hash = url;
 }
 
-const first = PROCEDURES.find((p) => p.id === location.hash.slice(1)) ?? PROCEDURES[0]!;
-void choose(first);
+addEventListener('hashchange', () => {
+  const next = routeOf(location.hash.slice(1));
+  if (nameOf(next) !== nameOf(route)) void show(next.mode === 'title' ? { ...next, procedure: route.procedure } : next);
+});
+find('#back', HTMLButtonElement).addEventListener('click', () => { move({ ...route, mode: 'title' }); });
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target === d || (e.target instanceof Element && e.target.closest('[data-close]'))) d.close(); });
+
+void show(routeOf(location.hash.slice(1)));

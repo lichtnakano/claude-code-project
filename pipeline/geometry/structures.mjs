@@ -51,6 +51,7 @@ one('pv|surf1', 'pelvisOpen', '開いた腹膜の内側', 'areolar', 'peritoneum
 both((s, j) => { one('ps' + s, 'psoas' + s, j + '大腰筋', 'muscle', 'muscle'); one('il' + s, 'iliacus' + s, j + '腸骨筋', 'muscle', 'muscle'); one('ing' + s, 'inguinalLig' + s, j + '鼠径靱帯', 'areolar', 'muscle'); });
 
 // 胆道と肝門部
+one([], 'gallbladderBed', '胆嚢床', 'areolar', 'liver', D, 0.05);
 one('cysd', 'cysticDuct', '胆嚢管', 'gallbladder', 'biliary', D);
 one('chd', 'commonHepaticDuct', '総肝管', 'gallbladder', 'biliary', D);
 one('bd', 'commonBileDuct', '総胆管', 'gallbladder', 'biliary', D);
@@ -104,7 +105,17 @@ one(Array.from({ length: 33 }, (_, i) => 'pv|xar' + i), 'areolarFibres', '疎性
 for (const [ja0, id, ja] of [['把持鉗子（胆嚢底部を頭側へ牽引）', 'graspFundus', '把持鉗子（胆嚢底部）'], ['把持鉗子（漏斗部を右・尾側へ牽引）', 'graspInfundibulum', '把持鉗子（漏斗部）'], ['把持鉗子（虫垂間膜を腹側・尾側へ牽引）', 'graspMesoappendix', '把持鉗子（虫垂間膜）'], ['把持鉗子（上直腸動脈の茎を腹側へ牽引）', 'graspRectalPedicle', '把持鉗子（上直腸動脈の茎）']]) one('grasp|' + ja0, id, ja, 'steel', 'tool', D);
 both((s) => { one('over|doom' + s, 'zoneDoom' + s, 'triangle of doom', 'zone', 'zone', D); one('over|pain' + s, 'zonePain' + s, 'triangle of pain', 'zone', 'zone', D); one('over|hess' + s, 'zoneHesselbach' + s, 'Hesselbach三角', 'zone', 'zone', D); });
 
+// 手順の作図（pipeline/steps/）。V20 にはない。組織の line は一定の明るさの線、mesh は網目のある半透明の布
+for (const [id, ja, tissue, group, lift = 0] of [
+  ['vaginalCuff', '腟断端', 'peritoneum', 'genital'],
+  ['clip', 'クリップ', 'steel', 'tool'], ['ligature', '結紮糸', 'steel', 'tool'], ['suture', '縫合糸', 'steel', 'tool'], ['tack', '固定具', 'steel', 'tool'], ['prosthesis', 'メッシュ', 'mesh', 'tool', 0.04],
+  ['safetyLine', 'R4U 線', 'line', 'zone', 0.12], ['incisionLine', '切開線', 'line', 'zone', 0.12], ['divisionLine', '切離線', 'line', 'zone', 0.12],
+]) one([], id, ja, tissue, group, D, lift);
+
 export const STRUCTURES = rows;
+
+/** 名札で指す目印。形のある構造ではなく、面の上の 1 点 */
+export const LANDMARKS = { calotTriangle: 'Calot三角', rouviereSulcus: 'Rouvière溝', segment4Base: 'S4 基部', cysticPlate: '胆嚢板', appendixBase: '虫垂根部', appendixTip: '虫垂先端', appendixStump: '虫垂断端', terminalIleum: '回腸末端' };
 
 /** 骨盤の面（pelvis・pelvisOpen）の部分：V20 の標識 → 識別子、日本語名。1 枚の面の頂点に付いた標識で区別する */
 export const PARTS = {};
@@ -117,6 +128,15 @@ const PART_TISSUE = {
   rectusMuscle: 'muscle', transversalisFascia: 'muscle', hesselbach: 'muscle', iliopsoas: 'muscle', obturatorInternus: 'muscle', levatorAni: 'muscle',
   uterus: 'serosa', cervix: 'serosa', tubeL: 'serosa', tubeR: 'serosa', rectum: 'serosa',
 };
+/** 骨盤の面の部分のうち、腹膜とは別の群に入れるもの（フリーモードの表示の切り替えで使う） */
+const PART_GROUP = {
+  muscle: ['rectusMuscle', 'transversalisFascia', 'hesselbach', 'iliopsoas', 'obturatorInternus', 'levatorAni', 'iliopubicTract', 'cooperLig', 'pubicRamus', 'deepRing', 'femoralRing', 'lumbosacralDisc', 'presacralFascia'],
+  genital: ['uterus', 'cervix', 'tubeL', 'tubeR', 'ovaryL', 'ovaryR', 'ovarianLigL', 'ovarianLigR', 'roundLigL', 'roundLigR', 'ipLigL', 'ipLigR', 'uterosacralLigL', 'uterosacralLigR', 'cardinalLig'],
+  bowel: ['rectum'], urinary: ['bladderDome'], mesentery: ['sigmoidRoot', 'mesocolonDorsal', 'mesocolonMedial', 'mesocolonEdge'],
+  areolar: ['preperitonealFat', 'retzius', 'pararectalSpace', 'paravesicalSpace', 'sidewallFat', 'retroperitonealAreolar', 'retroperitonealFascia', 'aortaUnderFascia', 'commonIliacArteryUnderFascia', 'commonIliacVeinUnderFascia', 'externalIliacArteryUnderFascia', 'psoasUnderFascia', 'dissectionEdge'],
+};
+export const groupOfPart = (id) => Object.keys(PART_GROUP).find((g) => PART_GROUP[g].includes(id)) ?? 'peritoneum';
+
 /** 骨盤の面の部分を、どの組織のテクスチャで描くか。決めていない部分は、ふだん見える所が腹膜、開くと現れる所が疎性結合組織 */
 export const tissueOfPart = (id) => PART_TISSUE[id] ?? (OPENED.has(id) ? 'areolar' : 'peritoneum');
 
@@ -141,5 +161,6 @@ for (const [s, j] of [['L', '左'], ['R', '右']]) {
   part(['tube' + s, 'ampu' + s], 'tube' + s, j + '卵管'); part('ov' + s, 'ovary' + s, j + '卵巣'); part('ovl' + s, 'ovarianLig' + s, j + '固有卵巣索'); part('rl' + s, 'roundLig' + s, j + '子宮円索'); part('ip' + s, 'ipLig' + s, j + '卵巣提索'); part('usl' + s, 'uterosacralLig' + s, j + '仙骨子宮靱帯'); part('bl' + s, 'broadLig' + s, j + '子宮広間膜'); part('ovf' + s, 'ovarianFossa' + s, j + '卵巣窩');
 }
 opened('tfas', 'transversalisFascia', '横筋筋膜'); opened('rabd', 'rectusMuscle', '腹直筋'); opened('hesm', 'hesselbach', 'Hesselbach三角'); opened('coop', 'cooperLig', 'Cooper靱帯'); opened('pubb', 'pubicRamus', '恥骨上枝'); opened('iptr', 'iliopubicTract', '腸恥靱帯'); opened('psfa', 'iliopsoas', '腸腰筋'); opened('obin', 'obturatorInternus', '内閉鎖筋'); opened('drng', 'deepRing', '内鼠径輪'); opened('frng', 'femoralRing', '大腿輪');
-opened('retz', 'retzius', 'Retzius腔'); opened('pfat', 'preperitonealFat', '腹膜前脂肪'); opened('flap', 'peritonealFlap', '翻転した腹膜'); opened('cute', 'peritonealEdge', '腹膜の切開縁'); opened('card', 'cardinalLig', '基靱帯'); opened('prsp', 'pararectalSpace', '直腸側腔'); opened('pvsp', 'paravesicalSpace', '膀胱側腔'); opened('sfat', 'sidewallFat', '骨盤側壁の脂肪'); opened('mleaf', 'broadLigPosterior', '広間膜後葉'); opened('levt', 'levatorAni', '肛門挙筋'); opened('psac', 'presacralFascia', '仙骨前筋膜'); opened('disc', 'lumbosacralDisc', '椎間板（L5/S1）'); opened('afat', 'retroperitonealAreolar', '腹膜後の疎性結合組織');
+opened('retz', 'retzius', 'Retzius腔'); opened('pfat', 'preperitonealFat', '腹膜前脂肪'); opened('flap', 'peritonealFlap', '翻転した腹膜'); opened('cute', 'peritonealEdge', '腹膜の切開縁'); opened('cute|msl', 'mesocolonEdge', 'S状結腸間膜の切開縁');      // V20 にはない標識。切開縁のうち間膜の側を、pipeline/steps/sigm.mjs で分ける
+opened('card', 'cardinalLig', '基靱帯'); opened('prsp', 'pararectalSpace', '直腸側腔'); opened('pvsp', 'paravesicalSpace', '膀胱側腔'); opened('sfat', 'sidewallFat', '骨盤側壁の脂肪'); opened('mleaf', 'broadLigPosterior', '広間膜後葉'); opened('levt', 'levatorAni', '肛門挙筋'); opened('psac', 'presacralFascia', '仙骨前筋膜'); opened('disc', 'lumbosacralDisc', '椎間板（L5/S1）'); opened('afat', 'retroperitonealAreolar', '腹膜後の疎性結合組織');
 opened('rpf', 'retroperitonealFascia', '後腹膜下筋膜'); opened('mrf', 'mesocolonDorsal', '結腸間膜の背側面'); opened('msl', 'mesocolonMedial', 'S状結腸間膜（内側）'); opened('aob', 'aortaUnderFascia', '腹部大動脈（筋膜の下）'); opened('cal', 'commonIliacArteryUnderFascia', '左総腸骨動脈（筋膜の下）'); opened('cvl', 'commonIliacVeinUnderFascia', '左総腸骨静脈（筋膜の下）'); opened('eal', 'externalIliacArteryUnderFascia', '左外腸骨動脈（筋膜の下）'); opened('pml', 'psoasUnderFascia', '左大腰筋（筋膜の下）'); opened('crc', 'dissectionEdge', '剥離の外側端');

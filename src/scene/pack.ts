@@ -1,32 +1,70 @@
 // 1 術式ぶんの形とテクスチャを読み込み、描ける状態にする。使い終えたら dispose で GPU のメモリを返す。
-import { BufferAttribute, BufferGeometry, Group, Mesh, type RawShaderMaterial, type WebGLRenderer } from 'three';
-import { STRUCTURES, type StructureId, type StructureInfo, type SurfaceKind } from '../generated/structures.ts';
-import type { ProcedureId, TissueId } from '../types.ts';
-import { UV_STEP, unpack, type DecodedMesh, type PackFile } from './codec.ts';
-import { depthMaterial, surfaceMaterial, type Light } from './material.ts';
+import { BufferAttribute, BufferGeometry, Group, Mesh, type IUniform, type Object3D, type RawShaderMaterial, type Raycaster, type WebGLRenderer } from 'three';
+import { STRUCTURES, type LandmarkId, type StructureId, type StructureInfo, type SurfaceKind } from '../generated/structures.ts';
+import type { Look, ProcedureId, TissueId } from '../types.ts';
+import { UV_STEP, unpack, type DecodedMesh, type PackFile, type Vec3 } from './codec.ts';
+import { depthMaterial, isTissue, surfaceMaterial, traceMaterial, type Light, type Tone, type Trace } from './material.ts';
 import { bent, twins } from './normals.ts';
 import { loadTissue, type Tissue } from './textures.ts';
 
-/** 奥行きだけを先に描く面の層。描くときは、カメラでこの層を有効にする */
-export const DEPTH_LAYER = 1;
+/** 描き分けのための層。SCREEN_LAYER には、画面にだけ描き測光では描かないもの（奥行きだけを先に描く面、作図の線と範囲）を、TRACE_LAYER には、構造を見分けるための面を入れる */
+export const SCREEN_LAYER = 1, TRACE_LAYER = 2;
+/** 半透明にした構造の不透明度 */
+const GHOST = 0.3;
+
+/** ある見せ方での、構造 1 つの描き方。shape は形の番号（描かないときは −1） */
+interface Face { shape: number; alpha: number; glow: number }
 
 interface Part {
   id: StructureId;
+  kind: SurfaceKind;
   /** 状態ごとの形の番号。その状態に現れないときは −1 */
   of: number[];
+  /** ふだんは腹膜や臓器の奥に隠れている */
+  deep: boolean;
   group: Group;
+  depth: Mesh;
+  surface: Mesh;
+  trace: Mesh;
+  own: RawShaderMaterial[];
+  /** 奥行きだけの材質。不透明なときと、半透明なとき */
+  masks: [RawShaderMaterial, RawShaderMaterial];
   geometry: BufferGeometry;
   source: DecodedMesh;
   shapes: Shape[];
+  tone: Tone;
+  seen: Trace;
+  /** 骨盤の面で、部分ごとの強調の強さ（前、次）と不透明度（前、次）。number は、部分の番号 */
+  mark: { data: BufferAttribute; name: (v: number) => StructureId } | null;
+  before: Face;
+  after: Face;
+  /** いまの状態での形の番号（消していても、もとの番号） */
+  now: number;
 }
 
 interface Shape { position: BufferAttribute; color: BufferAttribute; normal?: BufferAttribute }
 
 export interface Model {
-  id: ProcedureId;
-  root: Group;
-  states: string[];
-  show(state: string): void;
+  readonly id: ProcedureId;
+  readonly root: Group;
+  readonly states: readonly string[];
+  /** 番号（1 から）→ 構造か、骨盤の面の部分の識別子。trace で描いた画像の赤の値に当たる */
+  readonly names: readonly StructureId[];
+  /** 次の見せ方を決める。いまの見せ方との間は、mix(0) から mix(1) までで動かす */
+  look(look: Look): void;
+  mix(t: number): void;
+  /** 状態 state で使う法線を、先に計算しておく */
+  prepare(state: string): void;
+  /** 構造を見分ける描画の用意。0 は不透明なもの、1 は半透明なものと範囲 */
+  trace(pass: 0 | 1): void;
+  /** いまの状態での、面の上の目印の位置（cm） */
+  point(id: LandmarkId): Vec3 | null;
+  /** いまの状態にある構造と、骨盤の面の部分 */
+  present(): Set<StructureId>;
+  /** 視線の当たる、不透明な面までの距離（cm） */
+  hit(ray: Raycaster): number | null;
+  /** 見せ方 look のときに、視点の動ける範囲を決める面 */
+  walls(look: Look): { index: ArrayLike<number>; position: Int16Array }[];
   dispose(): void;
 }
 
@@ -66,7 +104,7 @@ function markEdges(m: DecodedMesh): void {
 }
 
 /** テクスチャの違う部分どうしの境目までの距離を、位置の空いている 4 番目に入れる（1 刻み 0.001 cm）。境目へ向けて、色をまわりの腹膜に合わせる */
-function markBorders(m: DecodedMesh, looks: Look[]): void {
+function markBorders(m: DecodedMesh, looks: Section[]): void {
   const twin = twins(m.position[0]!, m.head.v), seen = new Int32Array(m.head.v).fill(-1), mixed = new Uint8Array(m.head.v);
   looks.forEach(({ start, count }, k) => { for (let i = start; i < start + count; i++) { const t = twin[m.index[i]!]!; if (seen[t] !== k) { if (seen[t]! >= 0) mixed[t] = 1; seen[t] = k; } } });
   const far = reach(m, (v) => mixed[twin[v]!] === 1);
@@ -74,11 +112,11 @@ function markBorders(m: DecodedMesh, looks: Look[]): void {
 }
 
 /** 面の一部分の描き方 */
-interface Look { kind: SurfaceKind; start: number; count: number }
+interface Section { kind: SurfaceKind; start: number; count: number }
 
 /** 骨盤の面の三角形を、テクスチャの違う部分（筋、子宮など）ごとに並べ替える。三角形は、2 つ以上の頂点が属する部分に入れる */
-function divide(m: DecodedMesh, names: string[], kind: SurfaceKind): Look[] {
-  const looks: Look[] = [{ kind, start: 0, count: m.index.length }], part = m.part;
+function divide(m: DecodedMesh, names: string[], kind: SurfaceKind): Section[] {
+  const looks: Section[] = [{ kind, start: 0, count: m.index.length }], part = m.part;
   if (!part) return looks;
   const of = names.map((n) => {
     const { tissue } = STRUCTURES[n as StructureId];
@@ -96,93 +134,190 @@ function divide(m: DecodedMesh, names: string[], kind: SurfaceKind): Look[] {
   return looks.filter((q) => q.count);
 }
 
-const isTissue = (kind: string): kind is TissueId => kind !== 'steel' && kind !== 'zone';
+/** 視点の動ける範囲を決めるとき、消していても壁として扱う構造 */
+const SHELL: readonly StructureId[] = ['abdominalWall', 'retroperitoneum', 'pelvis', 'pelvisOpen'];
+const ABSENT: Face = { shape: -1, alpha: 1, glow: 0 };
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-export async function loadModel(renderer: WebGLRenderer, id: ProcedureId, size: 1024 | 512, light: Light): Promise<Model> {
-  const reply = await fetch(`./packs/${id}.json`);
+const files = import.meta.glob<string>('/packs/*.json', { query: '?url', import: 'default', eager: true });
+
+/** progress には、読み込みの進み具合（0〜1）を知らせる。形のデータと、テクスチャの 1 組織ぶんを、それぞれ 1 と数える */
+export async function loadModel(renderer: WebGLRenderer, id: ProcedureId, size: 1024 | 512, light: Light, progress?: (share: number) => void): Promise<Model> {
+  progress?.(0);
+  const reply = await fetch(files[`/packs/${id}.json`]!);
   if (!reply.ok) throw new Error(`形のデータを読み込めない（${reply.status}）`);
-  const file = (await reply.json()) as PackFile, wanted = new Set<TissueId>(), shown = file.meshes.map((m) => STRUCTURES[m.id as StructureId].tissue);
-  file.meshes.forEach((m, i) => { for (const k of [shown[i]!, ...(m.also ?? []), ...(m.blend ? ['fat'] : [])]) if (isTissue(k)) wanted.add(k); });
-  const [meshes, ...loaded] = await Promise.all([unpack(file), ...[...wanted].map(async (t): Promise<[TissueId, Tissue]> => [t, await loadTissue(renderer, t, size)])]), tissues = new Map(loaded);
-  const root = new Group(), masks = new Map<number, RawShaderMaterial>(), materials: RawShaderMaterial[] = [], parts: Part[] = [];
+  const file = (await reply.json()) as PackFile, wanted = new Set<TissueId>(), kinds = file.meshes.map((m) => STRUCTURES[m.id as StructureId].tissue);
+  file.meshes.forEach((m, i) => { for (const k of [kinds[i]!, ...((m.also ?? []) as SurfaceKind[]), ...(m.blend ? (['fat'] as const) : [])]) if (isTissue(k)) wanted.add(k); });
+  let done = 0;
+  const step = (): void => { progress?.(++done / (wanted.size + 1)); };
+  step();
+  const [meshes, ...loaded] = await Promise.all([unpack(file), ...[...wanted].map(async (t): Promise<[TissueId, Tissue]> => { const tissue = await loadTissue(renderer, t, size); step(); return [t, tissue]; })]), tissues = new Map(loaded);
+  const root = new Group(), masks = new Map<string, RawShaderMaterial>(), materials: RawShaderMaterial[] = [];
+  const names = [...new Set([...file.meshes.filter((m) => !m.parts).map((m) => m.id), ...file.parts])] as StructureId[], uPass = { value: 0 };
   // 骨盤の面のうち筋や子宮などの部分も、閉じた面と開いた面で基準をそろえ、状態を切り替えても色が変わらないようにする
-  const levels = new Map<SurfaceKind, number>(), levelOf = (m: DecodedMesh, { kind, start, count }: Look): number => {
+  const levels = new Map<SurfaceKind, number>(), levelOf = (m: DecodedMesh, { kind, start, count }: Section): number => {
     const { tissue } = STRUCTURES[m.head.id as StructureId], shared = kind === tissue ? LEVELS.find(([, ids]) => ids.includes(m.head.id as StructureId))?.[0] : undefined;
     const level = shared ?? (m.part && levels.get(kind)) ?? brightnessOf(m.color[0]!, m.index, start, count);
     if (m.part) levels.set(kind, level);
     return level;
   };
-  const maskOf = (lift: number): RawShaderMaterial => { let m = masks.get(lift); if (!m) { m = depthMaterial(lift); masks.set(lift, m); materials.push(m); } return m; };
+  const maskOf = (lift: number, glass: boolean, marked: boolean): RawShaderMaterial => { const k = `${lift} ${glass} ${marked}`; let m = masks.get(k); if (!m) { m = depthMaterial(lift, light.uMix, glass, marked); masks.set(k, m); materials.push(m); } return m; };
   root.scale.setScalar(file.step);
-  for (const m of meshes) {
-    const part = build(m, { names: file.parts, tissues, light, maskOf, levelOf, materials });
-    if (part) { parts.push(part); root.add(part.group); }
-  }
+  const parts = meshes.map((m) => build(m, { parts: file.parts, names, tissues, light, maskOf, levelOf, uPass, materials }));
+  for (const p of parts) root.add(p.group);
   root.updateMatrixWorld(true);
+
+  let current = file.states[0]!;
+  const stateOf = (state: string): number => { const k = file.states.indexOf(state); if (k < 0) throw new Error(`${id} に状態 ${state} はない`); return k; };
+  const normalOf = (p: Part, shape: number): BufferAttribute => (p.shapes[shape]!.normal ??= new BufferAttribute(bent(p.source, shape), 4, true));
   return {
-    id, root, states: file.states,
-    show(state) {
-      const k = file.states.indexOf(state);
-      if (k < 0) throw new Error(`${id} に状態 ${state} はない`);
+    id, root, names, states: file.states,
+    look(look) {
+      current = look.state;
+      const k = stateOf(look.state), has = (list: readonly StructureId[] | undefined, q: StructureId): boolean => list?.includes(q) ?? false;
       for (const p of parts) {
-        const shape = p.shapes[p.of[k]!];
-        p.group.visible = shape !== undefined;
-        if (!shape || p.geometry.getAttribute('position') === shape.position) continue;
-        shape.normal ??= new BufferAttribute(bent(p.source, p.of[k]!), 4, true);
-        p.geometry.dispose();      // 外した頂点データは、ここで消さないと GPU に残る
-        p.geometry.setAttribute('position', shape.position);
-        p.geometry.setAttribute('normal', shape.normal);
-        p.geometry.setAttribute('color', shape.color);
-        p.geometry.computeBoundingSphere();
+        const quiet = p.deep || p.kind === 'line' || p.kind === 'zone', out = has(look.hide, p.id) || (quiet && !has(look.show, p.id));
+        p.before = p.after;
+        p.now = p.of[k]!;
+        p.after = out || p.of[k]! < 0 ? ABSENT : { shape: p.of[k]!, alpha: has(look.ghost, p.id) ? GHOST : 1, glow: has(look.focus, p.id) ? 1 : 0 };
+        p.seen.uSolid.value = p.kind === 'zone' || p.after.alpha < 1 ? 0 : 1;
+        attach(p, p.before.shape < 0 ? p.after.shape : p.before.shape, p.after.shape < 0 ? p.before.shape : p.after.shape, normalOf);
+        if (!p.mark) continue;
+        // 面の一部分だけの強調と半透明
+        const { data, name } = p.mark, a = data.array as Uint8Array, n = p.source.head.v, glow = soften(p.source, (v) => has(look.focus, name(v))), gone = soften(p.source, (v) => has(look.hide, name(v)));
+        let clear = 1;
+        for (let v = 0; v < n; v++) {
+          const alpha = (has(look.ghost, name(v)) ? GHOST : 1) * Math.max(0, Math.min(1, 2.5 - 4 * gone[v]!));      // 消した部分の縁は、狭い幅で薄くなる
+          a[4 * v] = a[4 * v + 1]!;
+          a[4 * v + 1] = Math.round(255 * glow[v]!);
+          a[4 * v + 2] = a[4 * v + 3]!;
+          a[4 * v + 3] = Math.round(alpha * 255);
+          clear = Math.min(clear, alpha);
+        }
+        data.needsUpdate = true;
+        if (clear < 1 && p.after.shape >= 0) p.after = { ...p.after, alpha: Math.min(p.after.alpha, 0.999) };      // 半透明の部分があれば、面全体を半透明の順番で描く
       }
     },
+    mix(t) {
+      light.uMix.value = t;
+      for (const p of parts) {
+        const { before: a, after: b } = p, there = a.shape >= 0, here = b.shape >= 0;
+        p.group.visible = there || here;
+        if (!p.group.visible) continue;
+        // 現れる構造を前半で重ね、消える構造を後半で薄くする。入れ替わる 2 つの面の間に、すき間を見せない
+        const rise = there ? 1 : Math.min(1, 2 * t), fall = here ? 1 : Math.min(1, 2 - 2 * t), base = there && here ? mix(a.alpha, b.alpha, t) : there ? a.alpha : b.alpha;
+        p.tone.uAlpha.value = base * rise * fall;
+        p.tone.uGlow.value = there && here ? mix(a.glow, b.glow, t) : Math.max(a.glow, b.glow);
+        dress(p, base < 1 ? 'glass' : p.tone.uAlpha.value < 1 ? 'dissolve' : 'solid');
+        if (!here && t >= 1) p.group.visible = false;
+        if (t < 1) continue;
+        p.before = b;
+        if (here) attach(p, b.shape, b.shape, normalOf);
+      }
+    },
+    prepare(state) { const k = stateOf(state); for (const p of parts) if (p.of[k]! > 0 && !p.deep) normalOf(p, p.of[k]!); },
+    trace(pass) {
+      uPass.value = pass;
+      for (const p of parts) p.trace.visible = p.after.shape >= 0 && (pass === 1 || !(p.kind === 'zone'));
+    },
+    point: (id) => file.landmarks[current]?.[id] ?? null,
+    present() {
+      const seen = new Set<StructureId>();
+      for (const p of parts) if (p.now >= 0) if (p.mark) for (let v = 0; v < p.source.head.v; v++) seen.add(p.mark.name(v)); else seen.add(p.id);
+      return seen;
+    },
+    hit(ray) {
+      const solid = parts.filter((p) => p.after.shape >= 0 && p.after.alpha > 0.99 && p.kind !== 'zone' && p.kind !== 'line' && p.kind !== 'mesh'), marks = new Map<Object3D, ArrayLike<number> | undefined>(solid.map((p) => [p.surface, p.mark?.data.array]));
+      return ray.intersectObjects([...marks.keys()], false).find((q) => (marks.get(q.object)?.[4 * (q.face?.a ?? 0) + 3] ?? 255) > 250)?.distance ?? null;      // 骨盤の面では、消した部分を通り抜ける
+    },
+    walls({ state, hide }) { const k = stateOf(state); return parts.filter((p) => p.of[k]! >= 0 && isTissue(p.kind) && !p.deep && (!hide?.includes(p.id) || SHELL.includes(p.id))).map((p) => ({ index: p.source.index, position: p.source.position[p.of[k]!]! })); },
     dispose() {
-      for (const p of parts) p.geometry.dispose();
+      // 形ごとの頂点データのうち、いま使っていないものも GPU に残っているので、まとめて付けてから消す
+      for (const p of parts) { p.shapes.forEach((s, i) => { p.geometry.setAttribute(`p${i}`, s.position); p.geometry.setAttribute(`c${i}`, s.color); if (s.normal) p.geometry.setAttribute(`n${i}`, s.normal); }); p.geometry.dispose(); }
       for (const m of materials) m.dispose();
       for (const t of tissues.values()) t.dispose();
     },
   };
 }
 
+/** 印を付けた頂点を 1、ほかを 0 とし、隣どうしの平均で何回かならす。0.5 の所に引く境目の線が、三角形の並びに沿って折れ曲がらないようにする */
+function soften(m: DecodedMesh, marked: (v: number) => boolean): Float32Array {
+  const n = m.head.v, twin = twins(m.position[0]!, n), I = m.index;
+  let q = Float32Array.from({ length: n }, (_, v) => (marked(v) ? 1 : 0));
+  if (!q.includes(1)) return q;
+  for (let round = 0; round < 6; round++) {
+    const sum = new Float32Array(n), count = new Float32Array(n);
+    for (let v = 0; v < n; v++) if (twin[v] === v) { sum[v] = 2 * q[v]!; count[v] = 2; }
+    for (let i = 0; i < I.length; i++) { const a = twin[I[i]!]!, b = twin[I[i % 3 === 2 ? i - 2 : i + 1]!]!; sum[a]! += q[b]!; sum[b]! += q[a]!; count[a]!++; count[b]!++; }
+    q = q.map((_, v) => sum[twin[v]!]! / count[twin[v]!]!);
+  }
+  return q;
+}
+
+/** 前の形と次の形を、頂点の列に付ける */
+function attach(p: Part, from: number, to: number, normalOf: (p: Part, shape: number) => BufferAttribute): void {
+  if (from < 0 || to < 0) return;
+  const g = p.geometry, put = (name: string, a: BufferAttribute): void => { if (g.getAttribute(name) !== a) g.setAttribute(name, a); };
+  put('from', p.shapes[from]!.position); put('fromNormal', normalOf(p, from)); put('fromColor', p.shapes[from]!.color);
+  if (g.getAttribute('position') === p.shapes[to]!.position) return;
+  put('position', p.shapes[to]!.position); put('normal', normalOf(p, to)); put('color', p.shapes[to]!.color);
+  g.computeBoundingSphere();
+}
+
+/** solid：不透明。dissolve：現れる途中と消える途中（画素の中の標本を間引く）。glass：半透明。いちばん手前の面だけを、不透明なものの上に重ねる */
+function dress(p: Part, mode: 'solid' | 'dissolve' | 'glass'): void {
+  if (p.kind === 'zone' || p.kind === 'mesh') return;
+  for (const m of p.own) { m.transparent = mode === 'glass'; m.alphaToCoverage = mode === 'dissolve'; }
+  p.depth.visible = mode !== 'dissolve';
+  p.depth.material = p.masks[mode === 'glass' ? 1 : 0];
+  p.depth.renderOrder = mode === 'glass' ? 1 : -1;
+  p.surface.renderOrder = mode === 'glass' ? 2 : 0;
+}
+
 /** 1 つの術式の構造どうしで共有するもの */
 interface Kit {
   /** 部分の標識の番号 → 識別子 */
-  names: string[];
+  parts: string[];
+  names: readonly StructureId[];
   tissues: Map<TissueId, Tissue>;
   light: Light;
-  maskOf: (lift: number) => RawShaderMaterial;
-  levelOf: (m: DecodedMesh, look: Look) => number;
+  maskOf: (lift: number, glass: boolean, marked: boolean) => RawShaderMaterial;
+  levelOf: (m: DecodedMesh, section: Section) => number;
+  uPass: IUniform<number>;
   materials: RawShaderMaterial[];
 }
 
-function build(m: DecodedMesh, { names, tissues, light, maskOf, levelOf, materials }: Kit): Part | null {
-  const id = m.head.id as StructureId, info: StructureInfo = STRUCTURES[id], lift = info.lift ?? 0;
-  if (info.tissue === 'zone' || m.head.deep) return null;
-  const looks = divide(m, names, info.tissue);
+function build(m: DecodedMesh, { parts, names, tissues, light, maskOf, levelOf, uPass, materials }: Kit): Part {
+  const id = m.head.id as StructureId, info: StructureInfo = STRUCTURES[id], kind = info.tissue, lift = info.lift ?? (kind === 'zone' ? 0.1 : 0), marked = m.part !== null;
+  const sections = divide(m, parts, kind);
   markEdges(m);
-  if (looks.length > 1) markBorders(m, looks);
+  if (sections.length > 1) markBorders(m, sections);
   const geometry = new BufferGeometry(), shapes = m.position.map((p, i): Shape => ({ position: new BufferAttribute(p, 4), color: new BufferAttribute(m.color[i]!, 4, true) })), base = shapes[0]!;
   base.normal = new BufferAttribute(m.normal, 4, true);
   geometry.setIndex(new BufferAttribute(m.index, 1));
-  geometry.setAttribute('position', base.position);
-  geometry.setAttribute('normal', base.normal);
-  geometry.setAttribute('color', base.color);
-  geometry.setAttribute('uv', new BufferAttribute(m.uv, 2));
+  for (const [name, a] of [['position', base.position], ['normal', base.normal], ['color', base.color], ['from', base.position], ['fromNormal', base.normal], ['fromColor', base.color], ['uv', new BufferAttribute(m.uv, 2)]] as const) geometry.setAttribute(name, a);
+  const name = (v: number): StructureId => (parts[m.part![v]! - 1] ?? id) as StructureId, mark = marked ? { name, data: new BufferAttribute(new Uint8Array(4 * m.head.v).map((_, i) => (i % 4 > 1 ? 255 : 0)), 4, true) } : null;
+  if (mark) { geometry.setAttribute('mark', mark.data); geometry.setAttribute('number', new BufferAttribute(Uint8Array.from({ length: m.head.v }, (_, v) => names.indexOf(name(v)) + 1), 1)); }
   geometry.computeBoundingSphere();
-  const around = m.part ? tissues.get('peritoneum') : undefined, own = looks.map((look, i) => {
-    const { kind } = look;
-    geometry.addGroup(look.start, look.count, i);
+  const tone: Tone = { uGlow: { value: 0 }, uAlpha: { value: 1 } }, seen: Trace = { uPass, uNumber: { value: names.indexOf(id) + 1 }, uSolid: { value: kind === 'zone' ? 0 : 1 } };
+  const around = marked ? tissues.get('peritoneum') : undefined, own = sections.map((section, i) => {
+    geometry.addGroup(section.start, section.count, i);
     return surfaceMaterial({
-      kind, tissue: isTissue(kind) ? tissues.get(kind) : undefined, second: m.head.blend ? tissues.get('fat') : undefined, brightness: levelOf(m, look),
-      hue: info.tissue === 'muscle' && lift ? 0.92 : m.part && kind === 'serosa' ? 0.5 : undefined, lift, light,
-      around: around && looks.length > 1 && kind !== 'peritoneum' ? { tissue: around, brightness: levelOf(m, looks.find((q) => q.kind === 'peritoneum') ?? look) } : undefined,
+      kind: section.kind, tissue: isTissue(section.kind) ? tissues.get(section.kind) : undefined, second: m.head.blend ? tissues.get('fat') : undefined, brightness: levelOf(m, section),
+      hue: kind === 'muscle' && lift ? 0.92 : marked && section.kind === 'serosa' ? 0.5 : undefined, wet: id === 'gallbladderBed' ? 0.9 : undefined, lift, light, tone, marked,      // 胆嚢床は、凝固しながら剥離した面なので、ほかの剥離層より乾いている
+      around: around && sections.length > 1 && section.kind !== 'peritoneum' ? { tissue: around, brightness: levelOf(m, sections.find((q) => q.kind === 'peritoneum') ?? section) } : undefined,
     });
-  });
-  materials.push(...own);
-  const group = new Group(), depth = new Mesh(geometry, maskOf(lift)), surface = new Mesh(geometry, own);
+  }), look = traceMaterial(lift, light.uMix, seen, marked), masks: Part['masks'] = [maskOf(lift, false, false), maskOf(lift, true, marked)];
+  materials.push(...own, look);
+  const group = new Group(), depth = new Mesh(geometry, masks[0]), surface = new Mesh(geometry, own), trace = new Mesh(geometry, look);
   depth.renderOrder = -1;
-  depth.layers.set(DEPTH_LAYER);
+  depth.layers.set(SCREEN_LAYER);
+  if (kind === 'zone' || kind === 'line') surface.layers.set(SCREEN_LAYER);
+  depth.visible = kind !== 'zone' && kind !== 'mesh';
+  trace.layers.set(TRACE_LAYER);
+  if (kind === 'zone' || kind === 'mesh') surface.renderOrder = 3;
   group.name = id;
-  group.add(depth, surface);
-  return { id, of: m.head.of, group, geometry, source: m, shapes };
+  group.visible = false;
+  group.add(depth, surface, trace);
+  return { id, kind, of: m.head.of, deep: m.head.deep === 1, group, depth, surface, trace, own, masks, geometry, source: m, shapes, tone, seen, mark, before: ABSENT, after: ABSENT, now: -1 };
 }

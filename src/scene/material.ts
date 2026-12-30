@@ -2,12 +2,18 @@
 // 光・視線・反射の基準方向がすべて一致するため、面の傾き（法線と視線の内積）だけで計算できる。
 import { DoubleSide, GLSL3, RawShaderMaterial, type IUniform } from 'three';
 import type { SurfaceKind } from '../generated/structures.ts';
-import type { TissueId } from '../types.ts';
+import type { PlainKind, TissueId } from '../types.ts';
 import { UV_STEP } from './codec.ts';
 import type { Tissue } from './textures.ts';
 
-/** すべての材質で共有する値。露出と、ピントの合う距離（cm） */
-export interface Light { uEnergy: IUniform<number>; uFocus: IUniform<number> }
+/** すべての材質で共有する値。露出、ピントの合う距離（cm）、形と見せ方の切り替えの進み具合（0：前、1：次）、画面の 1 px に当たる描画の画素数 */
+export interface Light { uEnergy: IUniform<number>; uFocus: IUniform<number>; uMix: IUniform<number>; uPixel: IUniform<number> }
+
+/** 構造ごとの見せ方。強調の強さと、不透明度 */
+export interface Tone { uGlow: IUniform<number>; uAlpha: IUniform<number> }
+
+const PLAIN: Record<PlainKind, true> = { steel: true, mesh: true, line: true, zone: true };
+export const isTissue = (kind: SurfaceKind): kind is TissueId => !(kind in PLAIN);
 
 /** 組織ごとの、光の返し方 */
 interface Skin {
@@ -37,7 +43,10 @@ const SKIN: Record<TissueId, Skin> = {
 };
 
 // 結腸ひもや間膜の中を走る血管は、間引いた面に埋もれないように、奥行きだけを LIFT cm 手前へ寄せる。画面上の位置は変わらない
+// 形が変わる間は、前の形（from）と次の形（position）の間を、uMix の割合で動かす
 const PLACE = `invariant gl_Position;
+in vec4 position, from; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform float uMix;
+vec4 world() { return modelMatrix * vec4(mix(from.xyz, position.xyz, uMix), 1.0); }
 vec4 place(vec4 eye) {
 #ifdef LIFT
   eye.xyz *= 1.0 - LIFT / length(eye.xyz);
@@ -46,19 +55,30 @@ vec4 place(vec4 eye) {
 }`;
 
 const VERTEX = `precision highp float;
-in vec4 position, normal, color; in vec2 uv;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+in vec4 normal, color, fromNormal, fromColor; in vec2 uv;
 out vec3 vWorld, vNormal, vEye; out vec4 vTint; out vec2 vUv; out float vEdge, vJoin;
+#ifdef MARK
+in vec4 mark; out vec3 vMark;
+#endif
 ${PLACE}
 void main() {
-  vec4 world = modelMatrix * vec4(position.xyz, 1.0), eye = viewMatrix * world;
-  vWorld = world.xyz; vNormal = normal.xyz; vEye = eye.xyz; vTint = color; vUv = uv * ${UV_STEP}; vEdge = normal.w * 6.35; vJoin = position.w * 0.001;
+  vec4 at = world(), eye = viewMatrix * at;
+  vWorld = at.xyz; vNormal = mix(fromNormal.xyz, normal.xyz, uMix); vEye = eye.xyz; vTint = mix(fromColor, color, uMix); vUv = uv * ${UV_STEP}; vEdge = normal.w * 6.35; vJoin = position.w * 0.001;
+#ifdef MARK
+  vMark = vec3(mark.xy, mix(mark.z, mark.w, uMix));
+#endif
   gl_Position = place(eye);
 }`;
 
+/** 強調の縁取りの色（画面の値）。画面の部品の強調色と同じ */
+const ACCENT = 'vec3(0.6, 0.95, 0.9)';
+
 const FRAGMENT = `precision highp float;
 in vec3 vWorld, vNormal, vEye; in vec4 vTint; in vec2 vUv; in float vEdge, vJoin; out vec4 oColor;
-uniform vec3 cameraPosition; uniform float uEnergy, uFocus;
+uniform vec3 cameraPosition; uniform float uEnergy, uFocus, uMix, uPixel, uGlow, uAlpha;
+#ifdef MARK
+in vec3 vMark;      // 部分ごとの強調の強さ（前、次）と、不透明度
+#endif
 
 #ifndef STEEL
 uniform sampler2D tColor, tRelief; uniform vec4 uMean; uniform vec2 uTile; uniform float uReach, uHue, uShade, uWet, uBump, uFilm, uScatter, uFade; uniform vec2 uRatio;
@@ -87,6 +107,9 @@ void main() {
 #ifdef STEEL
   vec3 c = vTint.rgb, N = N0, film = N0;
   float rough = 0.3, wet = 0.6, scatter = 0.0;
+  #ifdef WEAVE
+  c *= 1.7;
+  #endif
 #else
   // 縮小版の画像の選び方。斜めの面でも細部が残るように、縦横の縮小率の平均に寄せる。
   // ピントから大きく離れた所は少しだけ粗くして、わずかな被写界深度を表す
@@ -119,9 +142,31 @@ void main() {
   float a1 = rough * rough * 1.7, k1 = n * n * (a1 * a1 - 1.0) + 1.0, a2 = 0.04, k2 = f * f * (a2 * a2 - 1.0) + 1.0;
   light += 0.006 * a1 * a1 / (4.0 * k1 * k1) * n + wet * min(0.025 * a2 * a2 / (4.0 * k2 * k2) * f, 6.0) * vec3(1.0, 0.985, 0.96);
   light += rim * rim * rim * rim * mix(c, vec3(0.5, 0.35, 0.3), 0.35) * 0.22;
-  vec3 x = light * fall;
-  oColor = vec4(1.14 * x / (1.0 + x), 1.0);      // カメラの階調。写真から測った曲線で、明るい所ほど色が薄くなる
+  vec3 x = light * fall, shown = 1.14 * x / (1.0 + x);      // カメラの階調。写真から測った曲線で、明るい所ほど色が薄くなる
+  float glow = uGlow, alpha = uAlpha;
+#ifdef WEAVE
+  // 大きな孔の網目。糸の幅が画素より細くなる遠くでは、平均の濃さになる
+  vec2 q = abs(fract(mat2(0.707, 0.707, -0.707, 0.707) * vUv / 0.34) - 0.5); float e = max(q.x, q.y), w = fwidth(e) * 0.75; alpha *= mix(0.2, 0.92, smoothstep(0.36 - w, 0.36 + w, e));
+#endif
+#ifdef MARK
+  // 骨盤の面の一部分を強調するときは、部分の境目に線を引く
+  vec2 g2 = vMark.xy, line = 1.0 - smoothstep(vec2(0.5), vec2(1.3), abs(g2 - 0.5) / max(fwidth(g2), vec2(1e-4)) / uPixel);
+  if (vMark.z < 0.02) discard;
+  glow = mix(g2.x, g2.y, uMix); alpha *= vMark.z; shown = mix(shown, ${ACCENT}, 0.8 * mix(line.x, line.y, uMix));
+#endif
+  // 輪郭までの距離を、傾きの余弦の 2 乗とその変化率から求め、構造の太さによらず同じ幅で縁取る
+  float lean = dot(normalize(vNormal), V), side = lean * lean, outline = 1.0 - smoothstep(1.2, 2.6, side / max(fwidth(side), 1e-5) / uPixel), edge = smoothstep(0.45, 0.95, rim);
+#ifdef WEAVE
+  outline = edge = 0.0;      // 布は、折れ目でも視線に平行になるので、縁取らない
+#endif
+  shown = mix(shown, shown * 1.15 + 0.05, glow); shown = mix(shown, ${ACCENT}, glow * max(outline, edge * 0.7) * 0.85);
+  oColor = vec4(shown, alpha + (1.0 - alpha) * min(1.0, alpha * 4.0) * edge * 0.4);      // 半透明の構造は、輪郭だけを濃くして形を残す
 }`;
+
+// 作図の線と範囲。光の当たり方によらず、決まった色で塗る
+const FLAT = `precision mediump float;
+in vec4 vTint; out vec4 oColor; uniform float uAlpha;
+void main() { oColor = vec4(pow(vTint.rgb, vec3(0.4545)), uAlpha * SHARE); }`;
 
 export interface SurfaceOptions {
   kind: SurfaceKind;
@@ -132,11 +177,16 @@ export interface SurfaceOptions {
   brightness: number;
   /** 頂点の色から借りる色みの割合を、組織ごとの値から変えるとき */
   hue?: number | undefined;
+  /** 液の膜の反射の強さを、組織ごとの値から変えるとき */
+  wet?: number | undefined;
   /** 手前へ寄せて描く量（cm） */
   lift: number;
   /** 骨盤の面のうち腹膜でない部分：まわりの腹膜のテクスチャと、その頂点の明るさ */
   around?: { tissue: Tissue; brightness: number } | undefined;
   light: Light;
+  tone: Tone;
+  /** 部分ごとに見せ方を変える面（骨盤の腹膜） */
+  marked: boolean;
 }
 
 /** テクスチャの繰り返し（1 cm あたりの枚数）と、縮小版を選ぶときの基準（1 cm あたりの画素数の対数） */
@@ -145,23 +195,76 @@ const tiling = (t: Tissue): [number, number] => [1 / t.tileCm, Math.log2(t.size 
 const raised = (lift: number): Record<string, string> => (lift ? { LIFT: lift.toFixed(3) } : {});
 
 export function surfaceMaterial(o: SurfaceOptions): RawShaderMaterial {
-  const uniforms: Record<string, IUniform> = { ...o.light }, defines = raised(o.lift), t = o.tissue;
-  if (t && o.kind !== 'steel' && o.kind !== 'zone') {
+  const uniforms: Record<string, IUniform> = { ...o.light, ...o.tone }, defines = raised(o.lift), t = o.tissue;
+  if (o.kind === 'line' || o.kind === 'zone') return new RawShaderMaterial({ name: o.kind, glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FLAT, uniforms, defines: { ...defines, SHARE: o.kind === 'zone' ? '0.38' : '1.0' }, side: DoubleSide, transparent: o.kind === 'zone', depthWrite: o.kind === 'line' });
+  if (o.marked) defines.MARK = '';
+  if (t && isTissue(o.kind)) {
     const s = SKIN[o.kind];
     Object.assign(uniforms, {
       tColor: { value: t.color }, tRelief: { value: t.relief }, uMean: { value: [...t.mean, t.roughness] }, uTile: { value: tiling(t) }, uReach: { value: t.normalReach },
-      uHue: { value: o.hue ?? s.hue }, uShade: { value: 1 / Math.max(o.brightness, 0.02) }, uWet: { value: s.wet }, uBump: { value: s.bump }, uFilm: { value: s.film }, uScatter: { value: s.scatter }, uFade: { value: s.fade }, uRatio: { value: o.kind === 'muscle' && o.lift ? [0.15, 0.55] : [0.6, 1] },
+      uHue: { value: o.hue ?? s.hue }, uShade: { value: 1 / Math.max(o.brightness, 0.02) }, uWet: { value: o.wet ?? s.wet }, uBump: { value: s.bump }, uFilm: { value: s.film }, uScatter: { value: s.scatter }, uFade: { value: o.marked && o.kind === 'muscle' ? 0.3 : s.fade }, uRatio: { value: o.kind === 'muscle' && o.lift ? [0.15, 0.55] : [0.6, 1] },
     });
     if (o.around) { defines.JOIN = SKIN.peritoneum.hue.toFixed(3); uniforms.uJoin = { value: [...o.around.tissue.mean, 1 / Math.max(o.around.brightness, 0.02)] }; }
     const veil = o.kind === 'peritoneum' ? 0.45 : 1;      // 腹膜を透かして見える脂肪は、表面が膜でおおわれているぶん、起伏が浅く、模様の切れ目もぼやける
     if (o.second) { defines.BLEND = ''; Object.assign(uniforms, { tColor2: { value: o.second.color }, tRelief2: { value: o.second.relief }, uTile2: { value: tiling(o.second) }, uReach2: { value: o.second.normalReach }, uBump2: { value: SKIN.fat.bump * veil }, uFilm2: { value: SKIN.fat.film * veil }, uMean2: { value: [...o.second.mean, o.second.roughness] }, uFade2: { value: veil < 1 ? 0.3 : SKIN.fat.fade } }); }
   } else defines.STEEL = '';
-  return new RawShaderMaterial({ name: o.kind, glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines, side: DoubleSide });
+  if (o.kind === 'mesh') defines.WEAVE = '';
+  return new RawShaderMaterial({ name: o.kind, glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines, side: DoubleSide, transparent: o.kind === 'mesh' });
 }
 
-/** 奥行きだけを先に描く材質。隠れる面の計算を省く */
-export const depthMaterial = (lift: number): RawShaderMaterial => new RawShaderMaterial({
-  glslVersion: GLSL3, side: DoubleSide, colorWrite: false, defines: raised(lift),
-  vertexShader: `precision highp float; in vec4 position; uniform mat4 modelMatrix, viewMatrix, projectionMatrix;\n${PLACE}\nvoid main() { vec4 world = modelMatrix * vec4(position.xyz, 1.0); gl_Position = place(viewMatrix * world); }`,
-  fragmentShader: `precision mediump float; out vec4 o; void main() { o = vec4(0.0); }`,
+/** 奥行きだけを先に描く材質。隠れる面の計算を省く。glass は、半透明の構造のいちばん手前の面だけを残すために使う。marked の面では、消した部分を描かない */
+export const depthMaterial = (lift: number, uMix: IUniform<number>, glass: boolean, marked: boolean): RawShaderMaterial => new RawShaderMaterial({
+  glslVersion: GLSL3, side: DoubleSide, colorWrite: false, transparent: glass, defines: { ...raised(lift), ...(marked ? { MARK: '' } : {}) }, uniforms: { uMix },
+  vertexShader: `precision highp float;\n${PLACE}
+#ifdef MARK
+in vec4 mark; out float vLeft;
+#endif
+void main() {
+#ifdef MARK
+  vLeft = mix(mark.z, mark.w, uMix);
+#endif
+  gl_Position = place(viewMatrix * world());
+}`,
+  fragmentShader: `precision mediump float; out vec4 o;
+#ifdef MARK
+in float vLeft;
+#endif
+void main() {
+#ifdef MARK
+  if (vLeft < 0.02) discard;
+#endif
+  o = vec4(0.0);
+}`,
+});
+
+/** 構造を見分けるための材質。色の代わりに、番号（赤）と、カメラからの距離（緑と青、FAR cm を 65280 に分けた値）を書く */
+export const FAR = 64;
+/** uPass は 0 が不透明なもの、1 が半透明なもの。uNumber は構造の番号で、骨盤の面では、代わりに頂点の番号を使う */
+export interface Trace { uPass: IUniform<number>; uNumber: IUniform<number>; uSolid: IUniform<number> }
+export const traceMaterial = (lift: number, uMix: IUniform<number>, trace: Trace, marked: boolean): RawShaderMaterial => new RawShaderMaterial({
+  glslVersion: GLSL3, side: DoubleSide, defines: { ...raised(lift), ...(marked ? { MARK: '' } : {}) }, uniforms: { uMix, ...trace },
+  vertexShader: `precision highp float; out float vFar;
+#ifdef MARK
+in float number; in vec4 mark; flat out float vNumber; flat out float vSolid;
+#endif
+${PLACE}
+void main() {
+  vec4 eye = viewMatrix * world(); vFar = length(eye.xyz);
+#ifdef MARK
+  vNumber = number; vSolid = mark.w;
+#endif
+  gl_Position = place(eye);
+}`,
+  fragmentShader: `precision highp float; in float vFar; out vec4 o; uniform float uPass, uNumber, uSolid;
+#ifdef MARK
+flat in float vNumber; flat in float vSolid;
+#endif
+void main() {
+  float n = uNumber, solid = uSolid, f = min(vFar / ${FAR.toFixed(1)}, 0.999) * 255.0;
+#ifdef MARK
+  n = vNumber; solid *= vSolid;
+#endif
+  if (solid < 0.01 && uSolid > 0.5 || uPass < 0.5 && solid < 0.99) discard;
+  o = vec4((uPass > 0.5 && solid > 0.99 ? 0.0 : n) / 255.0, floor(f) / 255.0, fract(f), 1.0);
+}`,
 });

@@ -36,6 +36,7 @@ export function joinRims(a, b, reach = 0.6) {
 export function tuck(inner, outer, eyes, depth = 0.04, hem = 0.4) {
   const { pos, nrm, idx } = inner, n = pos.length / 3, G = surfaceGrid([{ id: 'outer', pos: outer.pos, idx: outer.idx }], 0.05), on = (x, y, z) => G.distance(x, y, z, '', 0.05) < 0.03, T = idx.length / 3, all = Array.from({ length: T }, (_, t) => t), corners = (t) => [idx[3 * t], idx[3 * t + 1], idx[3 * t + 2]];
   const over = Uint8Array.from({ length: n }, (_, i) => +on(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2])), hidden = all.map((t) => { const v = corners(t); return v.every((i) => over[i]) && on(...[0, 1, 2].map((k) => (pos[3 * v[0] + k] + pos[3 * v[1] + k] + pos[3 * v[2] + k]) / 3)); });
+  match(inner, outer, over);
   const same = new Map(), home = Array.from({ length: n }, (_, i) => { const h = [0, 1, 2].map((k) => Math.round(pos[3 * i + k] * 1e3)).join(); if (!same.has(h)) same.set(h, i); return same.get(h); }), far = new Float32Array(n).fill(99);      // far：開いた範囲の縁からの距離（面に沿って測る）
   for (const t of all) if (!hidden[t]) for (const v of corners(t)) far[home[v]] = 0;
   for (let round = 0; round < 12; round++) for (const t of all) { const v = corners(t); for (let k = 0; k < 3; k++) { const a = home[v[k]], b = home[v[(k + 1) % 3]], d = Math.hypot(...[0, 1, 2].map((q) => pos[3 * a + q] - pos[3 * b + q])); far[a] = Math.min(far[a], far[b] + d); far[b] = Math.min(far[b], far[a] + d); } }
@@ -44,6 +45,18 @@ export function tuck(inner, outer, eyes, depth = 0.04, hem = 0.4) {
   const to = new Int32Array(n).fill(-1), from = [], index = []; for (const t of keep) for (const v of corners(t)) { if (to[v] < 0) to[v] = from.push(v) - 1; index.push(to[v]); }
   const pack = (a, w) => a && a.constructor.from({ length: from.length * w }, (_, i) => a[w * from[Math.floor(i / w)] + (i % w)]);
   Object.assign(inner, { pos: pack(pos, 3), nrm: pack(nrm, 3), col: pack(inner.col, 4), mix: pack(inner.mix, 4), idx: idx.constructor.from(index) }); return T - keep.length;
+}
+
+/** 開いた面（inner）の色を、残りの面（outer）と重なる所（over）で outer に合わせ、そこから reach cm かけて元の色へ戻す。同じ向きを向いた面の間でだけ合わせる */
+function match(inner, outer, over, reach = 1.5) {
+  const { pos, nrm, col } = inner, n = over.length, G = surfaceGrid([{ id: 'outer', pos: outer.pos, idx: outer.idx }], 0.05), cells = new Map(), cell = (i) => [0, 1, 2].map((k) => Math.floor(pos[3 * i + k] / reach)); if (!col || !outer.col) return;
+  for (let i = 0; i < n; i++) if (over[i] && G.distance(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2], '', 0.05) < 0.05) { const { t, v, w } = G.found, [a, b, c] = [0, 1, 2].map((q) => outer.idx[t + q]), h = cell(i).join(); if (!cells.has(h)) cells.set(h, []); cells.get(h).push([i, [0, 1, 2, 3].map((k) => (1 - v - w) * outer.col[4 * a + k] + v * outer.col[4 * b + k] + w * outer.col[4 * c + k] - col[4 * i + k])]); }
+  const next = col.slice(); for (let i = 0; i < n; i++) {
+    const [x, y, z] = cell(i), sum = [0, 0, 0, 0]; let total = 0, least = reach;
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const [q, move] of cells.get([x + a, y + b, z + c].join()) ?? []) { const d = Math.hypot(pos[3 * i] - pos[3 * q], pos[3 * i + 1] - pos[3 * q + 1], pos[3 * i + 2] - pos[3 * q + 2]), same = nrm[3 * i] * nrm[3 * q] + nrm[3 * i + 1] * nrm[3 * q + 1] + nrm[3 * i + 2] * nrm[3 * q + 2]; if (d >= reach || same < 0.3) continue; least = Math.min(least, d); const w = 1 / (d * d + 1e-4); total += w; for (let k = 0; k < 4; k++) sum[k] += w * move[k]; }
+    if (total) for (let k = 0; k < 4; k++) next[4 * i + k] = Math.max(0, Math.min(255, Math.round(col[4 * i + k] + ((1 - least / reach) ** 2 * sum[k]) / total)));
+  }
+  col.set(next);
 }
 
 /** 頂点の法線のどちら側に、見る人がいるか（+1 か −1） */

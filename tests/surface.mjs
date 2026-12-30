@@ -45,8 +45,8 @@ function corners({ idx, edges }, Q, Z, { W, H, density }) {
   return found;
 }
 
-for (const f of fs.readdirSync(path.join(ROOT, 'public/packs'))) {
-  const file = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/packs', f), 'utf8')); if (only.length && !only.includes(file.id)) continue;
+for (const f of fs.readdirSync(path.join(ROOT, 'packs'))) {
+  const file = JSON.parse(fs.readFileSync(path.join(ROOT, 'packs', f), 'utf8')); if (only.length && !only.includes(file.id)) continue;
   const all = (await unpack(file)).filter((m) => !m.head.deep).map(survey), back = new Map(), cross = { most: 0, where: '' }, corner = { count: 0, most: 0, where: '' };
   for (const [si, state] of file.states.entries()) {
     const here = all.filter(({ m }) => m.head.of[si] >= 0), items = here.map(({ m, idx }) => { const p = m.position[m.head.of[si]]; return { idx, P: Float32Array.from({ length: 3 * m.head.v }, (_, i) => p[4 * Math.floor(i / 3) + (i % 3)] * file.step) }; });

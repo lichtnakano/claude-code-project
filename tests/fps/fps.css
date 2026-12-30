@@ -13,6 +13,7 @@ button[hidden] { display: none; }
 #verdict { font-size: 18px; }
 table { width: 100%; max-width: 44em; margin-bottom: 12px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 th, td { padding: 6px 4px; border-bottom: 1px solid #2c3a3e; text-align: right; font-weight: 400; }
+th, td + td { white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
 #credit { margin: 14px 0 0; }
 #device, #credit { color: #b9c4c8; font-size: 13px; overflow-wrap: anywhere; }

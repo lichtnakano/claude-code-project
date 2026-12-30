@@ -2,13 +2,13 @@
 
 腹腔鏡手術の解剖と手順を学ぶ 3D 教材である。ブラウザーで動き、描画には three.js 0.160 を使う。公開ページは https://claude.ai/artifact/5iG2NMaLvJG6tNPEw8HmMw にあり、現在の内容は Version 20 である。
 
-このブランチ（`v21`）では Version 21 を作っている。3 つの Phase に分け、公開ページの更新と `main` への統合は Phase 3 のあとに行う。
+このブランチ（`v21`）は Version 21 である。タイトル画面で術式を選び、手順を順に見る「ガイドモード」か、自由に観察する「フリーモード」を始める。3 つの Phase はすべて終わっており、公開ページの更新と `main` への統合は、報告への了承を得てから行う。
 
 | Phase | 内容 | 状態 |
 |---|---|---|
 | 1 | 旧コードの削除、TypeScript の土台、形の書き出し、実写画像からのテクスチャ生成 | [報告](docs/reports/修正報告_旧機能の削除と実写テクスチャ_v21.md) |
 | 2 | 形のつなぎ目の修正、材質と光の調整、V20・V21・実写の比較、描画時間とメモリの計測 | [報告](docs/reports/修正報告_質感の調整と描画の軽量化_v21.md) |
-| 3 | タイトル画面、フリーモードとガイドモード（5 術式・40 手順） | 未着手 |
+| 3 | タイトル画面、フリーモードとガイドモード（5 術式・40 手順）、手順の作図、文献との照合 | [報告](docs/reports/修正報告_2モードと手順ガイド_v21.md) |
 
 設計は[実装計画](docs/plans/LAP_VIEW_v21_実装計画.md)に、過去の版の報告は [`docs/`](docs/README.md) にある。Version 20 までの画面・プログラム・形の生成工程は、コミット `d813ed6` から取り出せる。
 
@@ -19,27 +19,45 @@ Node.js 22.12 以降を使う。
 | コマンド | 内容 | 所要時間 |
 |---|---|---|
 | `npm ci` | 使うパッケージを入れる | 数秒 |
-| `npm run pack` | 形の原本から、術式ごとの配信データ `public/packs/*.json` と構造の型を作る。最初に 1 回と、原本や間引きの条件を変えたときに実行する | 約 2 分 |
+| `npm run pack` | 形の原本から、術式ごとの配信データ `packs/*.json` と構造の型を作る。最初に 1 回と、原本や間引きの条件を変えたときに実行する | 約 3 分 |
+| `npm run pack -- --steps [術式…]` | 手順の作図（`pipeline/steps/`）だけをやり直す。間引きまでの結果は、前回のものを使う | 1 術式で数秒 |
 | `npm run dev` | 開発用のページを開く | |
-| `npm run check` | 型チェック、Lint、組み立て（`dist/`）、削除漏れ・容量・形のつなぎ目・面の乱れ・面のすき間の検査。Playwright 1.63 が要る | 約 1 分半 |
-| `npm test` | 画面の動作の検査（PC 1280×800、スマートフォン 390×844）。`npm run check` のあとに実行する。Playwright 1.63 が要る | 約 1 分半 |
-| `node tests/speed.cjs` | 1 コマの描画時間を術式ごとに測る。ほかの処理を止めて実行する | 約 25 秒 |
+| `npm run check` | 型チェック、Lint、組み立て（`dist/`）、削除漏れ・容量・形のつなぎ目・面の乱れ・作図の位置・面のすき間の検査。Playwright 1.63 が要る | 約 2 分 15 秒 |
+| `npm test` | 画面の動作の検査。全 40 手順を 4 種類の画面（1280×800、390×844、360×640、844×390）で通し、操作・復旧・メモリをパソコンとスマートフォンの条件で確かめる。`npm run check` のあとに実行する。Playwright 1.63 が要る | 約 5 分 |
+| `npm run offline` | 通信せずに開ける 1 ファイルの HTML を、術式で 2 つに分けて `dist-single/` に作り、開いて確かめる | 約 30 秒 |
+| `node tests/speed.cjs [--steps]` | 1 コマの描画時間を術式ごとに測る。`--steps` を付けると全手順を測る。ほかの処理を止めて実行する | 約 35 秒 |
 
 ## 構成
 
 | 場所 | 内容 |
 |---|---|
-| `src/main.ts`、`src/ui/`、`src/procedures/` | 画面と術式の一覧 |
-| `src/scene/` | 3D 表示。`codec.ts`（形の復元）、`pack.ts`（術式 1 つ分の読み込みと解放）、`normals.ts`（変形した面の法線）、`textures.ts`、`material.ts`（材質と光）、`camera.ts`（視点の操作）、`engine.ts`（描画、露出、解像度の調整、描画が途切れたときの復元） |
+| `src/procedures/` | 術式ごとの手順のデータ（手順名、形の状態、規定視野、強調・半透明・名札の構造、根拠の文献）。型は `src/types.ts`、文献の一覧は `sources.ts` にある |
+| `src/main.ts`、`src/ui/` | 画面。`title.ts`（タイトル）、`guide.ts`・`free.ts`（2 つのモードのバー）、`scope.ts`（3D の画面）、`labels.ts`・`arrange.ts`（名札と、その配置）、`route.ts`（URL との対応） |
+| `src/scene/` | 3D 表示。`codec.ts`（形の復元）、`pack.ts`（術式 1 つ分の読み込みと解放）、`normals.ts`（変形した面の法線）、`textures.ts`、`material.ts`（材質と光）、`camera.ts`（視点の操作と移動）、`cavity.ts`（視点の動ける範囲）、`sight.ts`・`anchor.ts`・`probe.ts`（写っている構造の判定と、名札の指す点）、`engine.ts`（描画、露出、解像度の調整、描画が途切れたときの復元） |
 | `geometry/abdomen.glb` | 形の原本。5 術式・19 状態で見える構造を、Version 20 の計算結果から書き出した |
 | `geometry/viewpoints.json` | 間引きの細かさを決める視点。Version 20 の術式ガイドの視野から取った |
-| `pipeline/geometry/` | 原本の書き出し（`bake.cjs`、`gather.mjs`）と、配信データの作成（`pack.mjs`：膜の重なりとつなぎ目の補正 `mend.mjs`、近くで粗く見える所の細分割 `refine.mjs`、間引き、展開図 `unwrap.mjs`、圧縮 `encode.mjs`。`raster.mjs` は、どの面が視野に写るかを調べる） |
+| `pipeline/geometry/` | 原本の書き出し（`bake.cjs`、`gather.mjs`）と、配信データの作成（`pack.mjs`：膜の重なりとつなぎ目の補正 `mend.mjs`、近くで粗く見える所の細分割 `refine.mjs`、間引き、展開図 `unwrap.mjs`、書き出し `assemble.mjs`、圧縮 `encode.mjs`。`raster.mjs` は、どの面が視野に写るかを調べる） |
+| `pipeline/steps/` | 手順の作図。切開線、クリップ、結紮、切離した管と膜、剥離面、メッシュ、縫合、腟断端を、術式ごとに形へ書き加える |
+| `pipeline/title/render.cjs`、`title/` | タイトル画面の画像と、それを描くプログラム |
+| `pipeline/offline.mjs` | 1 ファイルの HTML の組み立て |
 | `textures/` | 8 組織のテクスチャ（1024・512 px の WebP）、一覧 `index.json`、計測値 `quality.json`、出典 `ATTRIBUTION.json` |
 | `pipeline/textures/` | 実写画像からテクスチャを作る Python プログラム |
 | `pipeline/compare/` | V20（`before/`）・V21・実写を同じ縮尺で並べる比較図と、色調・反射・細部の計測 |
-| `tests/` | 削除漏れ（`residue.mjs`）、容量（`budget.mjs`）、形のつなぎ目（`shape.mjs`）、面の裏返り・刺さり合い・輪郭の角（`surface.mjs`）、面のすき間（`holes.cjs`）、画面の動作（`app.spec.cjs`）、描画時間（`speed.cjs`）の検査。`tests/fps/` は、実機のフレームレートを測るページ |
+| `tests/` | 削除漏れ（`residue.mjs`）、容量（`budget.mjs`）、形のつなぎ目（`shape.mjs`）、面の裏返り・刺さり合い・輪郭の角（`surface.mjs`）、文献の値と比べた作図の位置（`anatomy.mjs`）、面のすき間（`holes.cjs`）、全手順の表示（`steps.spec.cjs`）、操作・復旧・メモリ（`app.spec.cjs`）、1 ファイルの HTML（`offline.cjs`）、描画時間（`speed.cjs`）の検査。`form.mjs` は、`shape.mjs`・`surface.mjs`・`anatomy.mjs` を術式ごとに分けて同時に進める。`tests/fps/` は、実機のフレームレートを測るページ |
 
 座標の単位は cm で、x は患者の左、y は腹側、z は尾側を正とする。
+
+## 手順を直す
+
+手順名、規定視野、強調・半透明・名札は、`src/procedures/<術式>.ts` を書き換えれば変わる。存在しない構造や文献を書くと、型チェックで止まる。規定視野は、視点（`eye`）と注視点（`at`）を cm で書き、縦長の画面だけ別の視点にするときは `tall` に書く。
+
+切開線、クリップ、切離した管などの作図は `pipeline/steps/<術式>.mjs` にある。直したあとは、次の順に進める。
+
+```
+npm run pack -- --steps <術式>
+npm run check && npm test
+GL=mesa LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node pipeline/title/render.cjs [術式…]       # タイトル画面の画像。見え方が変わったときだけ
+```
 
 ## 形の原本を作り直す
 

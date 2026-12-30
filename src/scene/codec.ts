@@ -1,4 +1,4 @@
-// 配信用の形データ（public/packs/*.json）の復元。書き出し側は pipeline/geometry/pack.mjs。
+// 配信用の形データ（packs/*.json）の復元。書き出し側は pipeline/geometry/pack.mjs。
 //
 // 1 つのファイルに、その術式で使う構造すべての頂点と三角形が入っている。値は種類ごとの「列」に分け、
 // 予測との差だけを残して deflate で圧縮し、Base64 の文字列として JSON に収めた。

@@ -2,11 +2,13 @@
 node_modules/
 
 # 作り直せるもの（npm run pack、npm run build、検査の記録）
-/public/packs/
+/packs/
 /dist/
 /dist-fps/
+/dist-single/
 /tests/out/
 /pipeline/compare/out/
+/pipeline/geometry/out/
 *.log
 
 # テクスチャ生成のもとになる写真（再配布せず、番号と SHA-256 だけを textures/ATTRIBUTION.json に残す）

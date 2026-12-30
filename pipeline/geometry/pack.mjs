@@ -1,5 +1,9 @@
-// geometry/abdomen.glb（原本）から、術式ごとの配信用データ public/packs/<術式>.json と、構造の型 src/generated/structures.ts を作る。
-// 使い方：node pipeline/geometry/pack.mjs [術式 …]。--types を付けると、構造の型だけを作る
+// geometry/abdomen.glb（原本）から、術式ごとの配信用データ packs/<術式>.json と、構造の型 src/generated/structures.ts を作る。
+// 使い方：node pipeline/geometry/pack.mjs [術式 …]。--types を付けると、構造の型だけを作る。--steps を付けると、間引きと展開を済ませた中間データ（out/）から、手順の作図だけをやり直す
+//
+// 1. 原本の形を、つなぎ目を直してから間引き、面を展開する（このファイル。1 術式に 1〜2 分）
+// 2. 切離、クリップ、切開線など、手順ごとの作図を加える（pipeline/steps/）
+// 3. 圧縮して書き出し、復元した内容を確かめる（assemble.mjs）
 //
 // 間引きの許容誤差は頂点ごとに変える。
 // ・術式ごとの視点（geometry/viewpoints.json。V20 の術式ガイドの視野）から見て、約 1.4 画素（画角 70°・800 px）に当たる大きさまで許す。画角（横長の画面の隅まで、55°）の外は 2 倍、視点の後ろは 3 倍
@@ -11,9 +15,9 @@
 // 細かい誤差から順に間引き、許容誤差の小さい頂点を固定しながら次の段へ進むので、境目に段差やすき間ができない。
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { MeshoptSimplifier as SIMP, MeshoptEncoder as ENC } from 'meshoptimizer';
-import { readGLB } from './glb.mjs'; import { PACKS } from './packs.mjs'; import { STRUCTURES, PARTS, GROUPS, GRAIN, LONG, TONE, VEIN, ARTERY, tissueOfPart } from './structures.mjs'; import { encodeMesh, finish, streams } from './encode.mjs'; import { surfaceGrid } from './near.mjs'; import { clear, graft, joinRims, plump, relax, seat, skirt, submerge, tidy, tuck } from './mend.mjs'; import { SCREENS, raster } from './raster.mjs'; import { refine } from './refine.mjs'; import { plane, quality, relieve, ruler, unwrap } from './unwrap.mjs'; import { UV_STEP, octDecode, octEncode, unpack } from '../../src/scene/codec.ts'; import { faceNormals, strays, twins } from '../../src/scene/normals.ts';
+import { readGLB } from './glb.mjs'; import { PACKS } from './packs.mjs'; import { STRUCTURES, PARTS, GROUPS, GRAIN, LONG, TONE, VEIN, ARTERY, tissueOfPart, groupOfPart, LANDMARKS } from './structures.mjs'; import { STEP, assemble, settle, stash, unstash } from './assemble.mjs'; import { draw } from '../steps/index.mjs'; import { surfaceGrid } from './near.mjs'; import { clear, graft, joinRims, plump, relax, seat, skirt, submerge, tidy, tuck } from './mend.mjs'; import { SCREENS, raster } from './raster.mjs'; import { refine } from './refine.mjs'; import { plane, quality, relieve, ruler, unwrap } from './unwrap.mjs'; import { UV_STEP } from '../../src/scene/codec.ts';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), STEP = 0.005, ANGLE = 0.0025, TOUCH = 0.015, LEVELS = [0.005, 0.01, 0.02, 0.04, 0.08, 0.16], GAP = 0.45, OMENTUM = 0.25, WALLS = /^(retroperitoneum|pelvis)$/, SHEETS = /^(retroperitoneum|abdominalWall|pelvis|pelvisOpen)$/;      // WALLS：腸間膜の根がつく面
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), ANGLE = 0.0025, TOUCH = 0.015, LEVELS = [0.005, 0.01, 0.02, 0.04, 0.08, 0.16], GAP = 0.45, OMENTUM = 0.25, WALLS = /^(retroperitoneum|pelvis)$/, SHEETS = /^(retroperitoneum|abdominalWall|pelvis|pelvisOpen)$/;      // WALLS：腸間膜の根がつく面
 /** 間引きの誤差に数える、位置以外の値の重み。値が 1 / 重み だけ変わる場所では、位置のずれと同じ大きさに数える。unseen は、見えない頂点での割合 */
 const WEIGHT = { shape: 2.5, facing: 0.4, light: 0.3, fat: 0.1, unseen: 0.3 };
 
@@ -36,12 +40,6 @@ function grade(m, parts) {
     for (let step = 0; step < 10; step++) { const sum = rate.slice(), count = new Uint16Array(n).fill(1); for (let i = 0; i < m.idx.length; i += 3) for (let a = 0; a < 3; a++) for (let b = 1; b < 3; b++) { const u = m.idx[i + a], w = m.idx[i + ((a + b) % 3)]; count[u]++; for (let k = 0; k < 3; k++) sum[3 * u + k] += rate[3 * w + k]; } for (let i = 0; i < 3 * n; i++) rate[i] = sum[i] / count[(i / 3) | 0]; }
   }
   for (const c of sets) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) c[4 * i + k] = Math.min(255, Math.round(c[4 * i + k] * Math.exp(rate[3 * i + k])));
-}
-
-/** 間引きや面の折り返しのために、面の向きから大きく外れた法線を、面の向きに置き換える */
-function settle(N, index, position) {
-  const n = N.length / 3, P = new Int16Array(4 * n); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[4 * i + k] = position[3 * i + k];
-  const F = faceNormals(index, P, n, twins(P, n)); let count = 0; for (let i = 0; i < n; i++) if (strays(N.slice(3 * i, 3 * i + 3), F.subarray(3 * i, 3 * i + 3))) { count++; for (let k = 0; k < 3; k++) N[3 * i + k] = F[3 * i + k]; } return count;
 }
 
 /** 面の展開。区画の大きさを変えて試し、切れ目の長さと、歪みの大きい面積の釣り合いがよいものを選ぶ */
@@ -87,7 +85,7 @@ function build(proc) {
   list.forEach((q, i) => { q.seen = seen[i]; const { m } = q, { id, tissue, group } = m.extras; if (q.deep || tissue === 'steel' || tissue === 'zone' || (m.mix && group === 'peritoneum')) return; const w = { idx: m.idx, nrm: m.nrm, mix: m.mix, P: q.P, C: q.C, gap: gap[i], seen: seen[i] }, k = refine(w, (x, y, z) => ANGLE * reachOf(x, y, z)); if (!k) return; split[id] = (split[id] || 0) + k; q.m = { ...m, idx: w.idx, nrm: w.nrm, mix: w.mix, pos: w.P[0], col: w.C[0] }; q.P = w.P; q.C = w.C; q.seen = w.seen; gap[i] = w.gap; });
   // 腸間膜の根のまわりの腹膜では、下の脂肪が透けて見える
   if (root.length) for (const { m, P } of list) if (WALLS.test(m.extras.id)) { const p = P[0], n = p.length / 3; m.mix ??= new Uint8Array(4 * n); for (let v = 0; v < n; v++) { let d = 9; for (const o of root) d = Math.min(d, Math.hypot(p[3 * v] - o[0], p[3 * v + 1] - o[1], p[3 * v + 2] - o[2])); const t = Math.max(0, Math.min(1, (1.1 - d) / 0.9)); m.mix[4 * v] = Math.max(m.mix[4 * v], Math.round(255 * t * t * (3 - 2 * t))); } }
-  const S = streams(), head = [], count = names.map(() => 0), off = [], flat = []; let turned = 0;
+  const meshes = [], off = [], flat = []; let turned = 0;
   list.forEach((q, li) => {
     const { m, P } = q, n = P[0].length / 3, tol = new Float32Array(n), thick = thickness(P[0], m.idx), steel = m.extras.tissue === 'steel' || m.extras.tissue === 'zone', slim = /^(vessel|areolar|gallbladder)$/.test(m.extras.tissue) ? 0.15 : 0.4;
     for (let v = 0; v < n; v++) { const t = Math.min(...P.map((p) => reachOf(p[3 * v], p[3 * v + 1], p[3 * v + 2]))); tol[v] = Math.max(LEVELS[0], Math.min(LEVELS.at(-1), ANGLE * t * (q.deep ? 1.5 : q.seen[v] ? 1 : 2), slim * thick[v], steel || q.deep ? 1 : Math.max(TOUCH, 0.35 * gap[li][v]))); }
@@ -105,32 +103,39 @@ function build(proc) {
     const share = P.map((_, k) => q.of.filter((o) => o === k).length / q.of.filter((o) => o >= 0).length), marked = m.mix && m.extras.group === 'peritoneum' && m.mix.some((v, i) => i % 4 === 3 && v), fat = m.mix && m.mix.some((v, i) => i % 4 === 0 && v), plan = steel ? null : flatten(m, I, P, share, labels, views, marked), J = plan ? plan.index : Uint32Array.from(I), whole = plan ? plan.from.length : n, [remap, unique] = ENC.reorderMesh(J, true, true), src = new Int32Array(unique), uv = plan && new Int16Array(2 * unique);
     for (let v = 0; v < whole; v++) if (remap[v] !== 0xffffffff) { src[remap[v]] = plan ? plan.from[v] : v; if (uv) for (let k = 0; k < 2; k++) uv[2 * remap[v] + k] = Math.round(plan.uv[2 * v + k] / UV_STEP); }
     const pick = (f, w, join = (a, b, c) => Math.round((a + b + c) / 3)) => { const o = new Array(unique * w); for (let i = 0; i < unique; i++) for (let k = 0; k < w; k++) o[i * w + k] = src[i] >= 0 ? f(src[i], k) : join(...plan.mid[-1 - src[i]].map((v) => f(v, k))); return o; };
-    const out = { index: J, position: P.map((p) => pick((v, k) => Math.round(p[3 * v + k] / STEP), 3)), normal: pick((v, k) => m.nrm[3 * v + k], 3, (a, b, c) => (a + b + c) / 3), color: q.C.map((c) => pick((v, k) => c[4 * v + k], 3)), ...(marked ? { part: pick((v) => m.mix[4 * v + 3], 1, (a, b, c) => (b === c ? b : a)) } : {}), ...(fat ? { blend: pick((v) => m.mix[4 * v], 1) } : {}), ...(uv ? { uv } : {}) }; turned += settle(out.normal, J, out.position[0]); encodeMesh(out, S, STEP); if (plan) flat.push([plan.q, m.name, q.of]);
-    head.push({ id: m.extras.id, v: unique, t: J.length / 3, s: P.length, of: q.of, ...(q.deep ? { deep: 1 } : {}), ...(marked ? { parts: 1, also: [...new Set(out.part.filter(Boolean).map((k) => tissueOfPart(labels[k - 1])))] } : {}), ...(fat ? { blend: 1 } : {}), ...(plan ? {} : { plain: 1 }) }); q.of.forEach((k, s) => { if (k >= 0 && !q.deep) count[s] += J.length / 3; }); q.out = out;
+    const out = { index: J, position: P.map((p) => pick((v, k) => Math.round(p[3 * v + k] / STEP), 3)), normal: pick((v, k) => m.nrm[3 * v + k], 3, (a, b, c) => (a + b + c) / 3), color: q.C.map((c) => pick((v, k) => c[4 * v + k], 3)), ...(marked ? { part: pick((v) => m.mix[4 * v + 3], 1, (a, b, c) => (b === c ? b : a)) } : {}), ...(fat ? { blend: pick((v) => m.mix[4 * v], 1) } : {}), ...(uv ? { uv } : {}) }; turned += settle(out.normal, J, out.position[0]); if (plan) flat.push([plan.q, m.name, q.of]);
+    meshes.push({ id: m.extras.id, of: q.of, ...(q.deep ? { deep: 1 } : {}), ...(marked ? { parts: 1, also: [...new Set(out.part.filter(Boolean).map((k) => tissueOfPart(labels[k - 1])))] } : {}), ...(fat ? { blend: 1 } : {}), ...(plan ? {} : { plain: 1 }), out });
     // 間引く前の頂点から、間引いた面までの距離（許容誤差の何倍か）を抜き取りで確かめる
     const G = surfaceGrid([{ id: 'x', pos: Float32Array.from(out.position[0], (v) => v * STEP), idx: J }], 0.5); for (let v = 0; v < n; v += 7) { const d = G.distance(P[0][3 * v], P[0][3 * v + 1], P[0][3 * v + 2], '', 0.5); off.push([d / Math.max(tol[v], STEP), d, m.name]); }
   });
-  const z = finish(S), marks = Object.fromEntries(conf.states.map((s) => [s, Object.fromEntries(Object.entries(conf.landmarks).flatMap(([k, id]) => { const p = glb.extras.landmarks[proc + '.' + s][k]; return p ? [[id, p]] : []; }))]));
-  const file = { version: 1, id: proc, states: conf.states, step: STEP, parts: glb.extras.parts.map((p) => p.id), meshes: head, landmarks: marks, sizes: z.sizes, data: z.data };
-  off.sort((a, b) => a[0] - b[0]); return { proc, file, each: z.each, count, off, flat, turned, split, full: names.map((s) => list.reduce((a, q) => a + (s in q.m.extras.shape && !q.deep ? q.m.idx.length / 3 : 0), 0)), kept: list.filter((q) => q.out).map((q) => q.out) };
+  const landmarks = Object.fromEntries(conf.states.map((s) => [s, Object.fromEntries(Object.entries(conf.landmarks).flatMap(([k, id]) => { const p = glb.extras.landmarks[proc + '.' + s][k]; return p ? [[id, p]] : []; }))]));
+  off.sort((a, b) => a[0] - b[0]); return { base: { id: proc, states: conf.states, parts: labels, landmarks, meshes }, off, flat, turned, split, full: names.map((s) => list.reduce((a, q) => a + (s in q.m.extras.shape && !q.deep ? q.m.idx.length / 3 : 0), 0)) };
 }
 
-async function run(proc) {
-  await SIMP.ready; await ENC.ready; const r = build(proc), text = JSON.stringify(r.file), back = await unpack(JSON.parse(text)); let bad = 0, dn = 0;                // 書き出した内容を復元側で読み直し、元の値と比べる
-  back.forEach((m, i) => { const o = r.kept[i]; for (let q = 0; q < o.position.length; q++) for (let v = 0; v < m.head.v; v++) for (let k = 0; k < 3; k++) if (m.position[q][4 * v + k] !== o.position[q][3 * v + k]) bad++; const T = new Set(); for (let t = 0; t < o.index.length; t += 3) T.add([0, 1, 2].map((k) => [o.index[t + k], o.index[t + ((k + 1) % 3)], o.index[t + ((k + 2) % 3)]]).sort((a, b) => a[0] - b[0])[0].join()); for (let t = 0; t < m.index.length; t += 3) if (!T.has([0, 1, 2].map((k) => [m.index[t + k], m.index[t + ((k + 1) % 3)], m.index[t + ((k + 2) % 3)]]).sort((a, b) => a[0] - b[0])[0].join())) bad++;
-    for (let v = 0; v < m.head.v; v++) { const e = octDecode(...octEncode(o.normal[3 * v], o.normal[3 * v + 1], o.normal[3 * v + 2])), c = (m.normal[4 * v] * e[0] + m.normal[4 * v + 1] * e[1] + m.normal[4 * v + 2] * e[2]) / 127; dn = Math.max(dn, Math.acos(Math.min(1, c)) * 57.3); } if (o.part) o.part.forEach((p, v) => { if (m.part[v] !== p) bad++; }); if (o.blend) o.blend.forEach((p, v) => { if (m.color[0][4 * v + 3] !== p) bad++; }); if (o.uv) o.uv.forEach((p, v) => { if (m.uv[v] !== p) bad++; }); });
-  fs.mkdirSync(path.join(ROOT, 'public/packs'), { recursive: true }); fs.writeFileSync(path.join(ROOT, `public/packs/${proc}.json`), text);
-  return { proc, 三角形: r.count, 間引き前: r.full, 頂点: r.file.meshes.reduce((a, m) => a + m.v, 0), KB: Math.round(text.length / 1e3), 内訳KB: Object.fromEntries(Object.entries(r.each).map(([k, v]) => [k, +(v / 1e3).toFixed(1)])), 復元の不一致: bad, 展開: { 面積: Math.round(r.flat.reduce((a, [q]) => a + q.area, 0)), 切れ目cm: Math.round(r.flat.reduce((a, [q]) => a + q.cut, 0)), '状態ごとの、歪みの大きい面積（%）': r.file.states.map((_, s) => { const own = r.flat.filter(([, , of]) => of[s] >= 0).map(([q, , of]) => q.each[of[s]]); return +((100 * own.reduce((a, [bad]) => a + bad, 0)) / own.reduce((a, [, area]) => a + area, 0)).toFixed(2); }), 目立つ構造: r.flat.flatMap(([q, k]) => { const [bad, area] = q.each.toSorted((a, b) => b[0] / b[1] - a[0] / a[1])[0]; return bad > 0.04 * area && bad > 0.5 ? [`${k} ${((100 * bad) / area).toFixed(0)}%`] : []; }) }, 法線の最大誤差: +dn.toFixed(1), 向きを直した法線: r.turned, 割った辺: r.split, '間引きの誤差（許容誤差との比、99 %・99.9 %）': [0.99, 0.999].map((q) => +r.off[Math.floor(q * r.off.length)][0].toFixed(2)), '誤差の大きい構造（mm）': Object.entries(Object.groupBy(r.off.filter((o) => o[0] > 3 && o[1] > 0.02), (o) => o[2])).map(([k, a]) => `${k} ${a.length}点 ${(10 * Math.max(...a.map((o) => o[1]))).toFixed(1)}`) };
+/** 展開図の歪みと、間引きの誤差のまとめ */
+function summary(r) {
+  const area = r.flat.reduce((a, [q]) => a + q.area, 0), cut = r.flat.reduce((a, [q]) => a + q.cut, 0), bent = r.base.states.map((_, s) => { const own = r.flat.filter(([, of]) => of[s] >= 0).map(([q, , of]) => q.each[of[s]]); return +((100 * own.reduce((a, [bad]) => a + bad, 0)) / own.reduce((a, [, all]) => a + all, 0)).toFixed(2); });
+  const worst = r.flat.flatMap(([q, k]) => { const [bad, all] = q.each.toSorted((a, b) => b[0] / b[1] - a[0] / a[1])[0]; return bad > 0.04 * all && bad > 0.5 ? [`${k} ${((100 * bad) / all).toFixed(0)}%`] : []; });
+  return {
+    間引き前: r.full, 展開: { 面積: Math.round(area), 切れ目cm: Math.round(cut), '状態ごとの、歪みの大きい面積（%）': bent, 目立つ構造: worst }, 向きを直した法線: r.turned, 割った辺: r.split,
+    '間引きの誤差（許容誤差との比、99 %・99.9 %）': [0.99, 0.999].map((q) => +r.off[Math.floor(q * r.off.length)][0].toFixed(2)),
+    '誤差の大きい構造（mm）': Object.entries(Object.groupBy(r.off.filter((o) => o[0] > 3 && o[1] > 0.02), (o) => o[2])).map(([k, a]) => `${k} ${a.length}点 ${(10 * Math.max(...a.map((o) => o[1]))).toFixed(1)}`),
+  };
+}
+
+async function run({ proc, stepsOnly }) {
+  await SIMP.ready; await ENC.ready; const r = stepsOnly ? null : build(proc); if (r) stash(r.base);
+  const base = unstash(proc); draw(proc, base); return { proc, ...(await assemble(base)), ...(r ? summary(r) : {}) };
 }
 
 /** 構造の識別子の型と、名前・群・組織の表 */
 function types() {
-  const by = new Map(); for (const s of STRUCTURES) by.set(s.id, { ja: s.ja, group: s.group, tissue: s.tissue, drawn: s.drawn, lift: s.lift }); for (const p of Object.values(PARTS)) if (!by.has(p.id)) by.set(p.id, { ja: p.ja, group: 'peritoneum', tissue: tissueOfPart(p.id), part: true });
+  const by = new Map(); for (const s of STRUCTURES) by.set(s.id, { ja: s.ja, group: s.group, tissue: s.tissue, drawn: s.drawn, lift: s.lift }); for (const p of Object.values(PARTS)) if (!by.has(p.id)) by.set(p.id, { ja: p.ja, group: groupOfPart(p.id), tissue: tissueOfPart(p.id), part: true });
   const q = (v) => `'${v}'`, rows = [...by].map(([id, s]) => `  ${id}: { ja: ${q(s.ja)}, group: ${q(s.group)}, tissue: ${q(s.tissue)}${s.drawn ? ', drawn: true' : ''}${s.lift ? `, lift: ${s.lift}` : ''}${s.part ? ', part: true' : ''} },`);
-  fs.mkdirSync(path.join(ROOT, 'src/generated'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'src/generated/structures.ts'), `// pipeline/geometry/pack.mjs が作る。手で書き換えない（もとの表は pipeline/geometry/structures.mjs）\n\nexport const GROUPS = {\n${Object.entries(GROUPS).map(([k, v]) => `  ${k}: ${q(v)},`).join('\n')}\n} as const;\nexport type GroupId = keyof typeof GROUPS;\nexport type SurfaceKind = ${[...new Set(STRUCTURES.map((s) => s.tissue))].map(q).join(' | ')};\n\nexport interface StructureInfo {\n  ja: string;\n  group: GroupId;\n  tissue: SurfaceKind;\n  /** 作図：元データに形がなく、周囲との位置関係から作った構造 */\n  drawn?: true;\n  /** 手前へ寄せて描く量（cm）。下の面に埋もれやすい、結腸ひもと細い血管 */\n  lift?: number;\n  /** 骨盤の腹膜などの、面の一部分 */\n  part?: true;\n}\n\nexport const STRUCTURES = {\n${rows.join('\n')}\n} as const satisfies Record<string, StructureInfo>;\nexport type StructureId = keyof typeof STRUCTURES;\n`);
+  fs.mkdirSync(path.join(ROOT, 'src/generated'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'src/generated/structures.ts'), `// pipeline/geometry/pack.mjs が作る。手で書き換えない（もとの表は pipeline/geometry/structures.mjs）\n\nexport const GROUPS = {\n${Object.entries(GROUPS).map(([k, v]) => `  ${k}: ${q(v)},`).join('\n')}\n} as const;\nexport type GroupId = keyof typeof GROUPS;\nexport type SurfaceKind = ${[...new Set(STRUCTURES.map((s) => s.tissue))].map(q).join(' | ')};\n\nexport interface StructureInfo {\n  ja: string;\n  group: GroupId;\n  tissue: SurfaceKind;\n  /** 作図：元データに形がなく、周囲との位置関係から作った構造 */\n  drawn?: true;\n  /** 手前へ寄せて描く量（cm）。下の面に埋もれやすい、結腸ひもと細い血管 */\n  lift?: number;\n  /** 骨盤の腹膜などの、面の一部分 */\n  part?: true;\n}\n\nexport const STRUCTURES = {\n${rows.join('\n')}\n} as const satisfies Record<string, StructureInfo>;\nexport type StructureId = keyof typeof STRUCTURES;\n\n/** 名札で指す目印 */\nexport const LANDMARKS = {\n${Object.entries(LANDMARKS).map(([k, v]) => `  ${k}: ${q(v)},`).join('\n')}\n} as const;\nexport type LandmarkId = keyof typeof LANDMARKS;\n`);
 }
 
 if (isMainThread) {
-  const want = process.argv.slice(2).filter((a) => a !== '--types'), jobs = process.argv.includes('--types') ? [] : want.length ? want : Object.keys(PACKS); types();
-  const R = await Promise.all(jobs.map((proc) => new Promise((ok, ng) => { new Worker(new URL(import.meta.url), { workerData: proc, resourceLimits: { maxOldGenerationSizeMb: 3000 } }).on('message', ok).on('error', ng); }))); for (const r of R) console.log(JSON.stringify(r)); if (R.some((r) => r.復元の不一致)) process.exit(1);
+  const args = process.argv.slice(2), want = args.filter((a) => !a.startsWith('--')), jobs = args.includes('--types') ? [] : want.length ? want : Object.keys(PACKS); types();
+  const R = await Promise.all(jobs.map((proc) => new Promise((ok, ng) => { new Worker(new URL(import.meta.url), { workerData: { proc, stepsOnly: args.includes('--steps') }, resourceLimits: { maxOldGenerationSizeMb: 3000 } }).on('message', ok).on('error', ng); }))); for (const r of R) console.log(JSON.stringify(r)); if (R.some((r) => r.復元の不一致)) process.exit(1);
 } else parentPort.postMessage(await run(workerData));

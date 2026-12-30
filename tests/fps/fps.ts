@@ -1,5 +1,5 @@
 // 実機での描画速度を測るページ。教材と同じ描画を続けて動かし、1 秒あたりのコマ数を場面ごとに求める。公開版には含めない。
-import { PROCEDURES } from '../../src/procedures/index.ts';
+import { PROCEDURES, viewOf } from '../../src/procedures/index.ts';
 import { Engine } from '../../src/scene/engine.ts';
 import { textureSize } from '../../src/scene/textures.ts';
 
@@ -45,7 +45,7 @@ function show(): void {
   const device = `GPU：${gpuName()}／画面 ${innerWidth}×${innerHeight}、画素比 ${devicePixelRatio}、3D の描画 ${canvas.width}×${canvas.height}、テクスチャ ${textureSize()} px`;
   find('device', HTMLParagraphElement).textContent = `単位は fps。括弧の中は、遅いほうから 5 % のコマの平均。${device}`;
   text.value = [
-    'LAP VIEW 描画速度（V21 Phase 2）', device,
+    'LAP VIEW 描画速度（V21）', device,
     ...rows.slice(0, -1).map((r) => `${r.title}：元の解像度 ${r.full.mean.toFixed(1)}（${r.full.low.toFixed(1)}）、自動調整 ${r.auto.mean.toFixed(1)}（${r.auto.low.toFixed(1)}、解像度 ${Math.round(r.auto.sharp * 100)} %）、読み込み ${(r.load / 1000).toFixed(1)} 秒`),
     `GPU に置いた数（最初 → 一巡後）：テクスチャ ${first.textures} → ${again.textures}、形 ${first.geometries} → ${again.geometries}${steady ? '' : '（増減あり）'}`,
     `ブラウザー：${navigator.userAgent}`,
@@ -63,7 +63,7 @@ start.addEventListener('click', () => { void (async () => {
       const lap = i === PROCEDURES.length;
       now.textContent = lap ? '後始末を確かめています' : `${p.title}を計測しています（${i + 1}／${PROCEDURES.length}）`;
       const from = performance.now();
-      await engine.open(p.id, p.state, p.view);
+      await engine.open(p.id, { state: p.free.state }, viewOf(p.free.view, innerHeight > innerWidth));
       const load = performance.now() - from;
       await frame();
       await frame();

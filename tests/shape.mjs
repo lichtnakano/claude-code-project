@@ -1,11 +1,13 @@
 // 配信データの形の検査。すべての術式と状態で、つなぎ目の縁が離れていないか、つなぎ目の両側で傾きや明るさが段差になっていないか、法線が面の向きと食い違っていないかを調べる
+// 使い方：node tests/shape.mjs [術式 …]
 import fs from 'node:fs';
 import path from 'node:path';
 import { surfaceGrid } from '../pipeline/geometry/near.mjs';
+import { OVARIAN, ROUND } from '../pipeline/steps/tlh.mjs';
 import { unpack } from '../src/scene/codec.ts';
 import { bent, faceNormals, strays, twins } from '../src/scene/normals.ts';
 
-const PACKS = path.join(import.meta.dirname, '../public/packs'), VIEWS = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../geometry/viewpoints.json'), 'utf8'));
+const PACKS = path.join(import.meta.dirname, '../packs'), VIEWS = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../geometry/viewpoints.json'), 'utf8')), only = process.argv.slice(2);
 /** 縁の全長が、相手の面からこの距離（cm）に収まるべきつなぎ目 */
 const SEAMS = [
   ['stomach', ['duodenum'], 0.02], ['duodenum', ['stomach'], 0.02],                                                 // 胃と十二指腸の境目
@@ -13,6 +15,9 @@ const SEAMS = [
   ['pelvis', ['pelvisOpen', 'abdominalWall', 'retroperitoneum'], 0.3], ['retroperitoneum', ['abdominalWall', 'pelvis', 'pelvisOpen'], 0.3],      // 腹腔を囲む面どうし（少しずれて重なる）
   ...['taeniaLibera', 'taeniaOmental', 'taeniaMesocolic'].map((id) => [id, ['cecum', 'ascendingColon', 'transverseColon', 'descendingColon', 'sigmoidColon'], 0.3]),      // 結腸ひもと結腸
 ];
+
+/** 靱帯を切った所。断端の下に隠した面の縁があるので、ここから 1.4 cm 以内は、つなぎ目として調べない（すき間が見えないことは holes.cjs で確かめる） */
+const CUTS = { tlh: [ROUND.right, ROUND.left, OVARIAN] };
 
 /** ひと続きに見えるべき面の組。手前にある側の縁で、相手の面との法線の差（度）と明るさの差（%）を測り、95 パーセンタイルが上限を超えないこと */
 const SMOOTH = [['abdominalWall', 'retroperitoneum', 'pelvis'], ['stomach', 'duodenum']], TILT = 15, SHADE = 10;
@@ -26,6 +31,7 @@ function rim(m, twin) {
 
 let bad = 0;
 for (const f of fs.readdirSync(PACKS)) {
+  if (only.length && !only.includes(f.replace('.json', ''))) continue;
   const steps = [], file = JSON.parse(fs.readFileSync(path.join(PACKS, f), 'utf8')), eyes = VIEWS[file.id].map((v) => v.eye), meshes = (await unpack(file)).filter((m) => !m.head.deep), twin = new Map(meshes.map((m) => [m, twins(m.position[0], m.head.v)])), wide = new Map(), lines = [];
   let turned = 0, vertices = 0;
   for (const m of meshes) for (let s = 0; s < m.position.length; s++) {
@@ -35,10 +41,13 @@ for (const f of fs.readdirSync(PACKS)) {
   for (const [si, state] of file.states.entries()) {
     const here = meshes.filter((m) => m.head.of[si] >= 0), at = (m) => m.position[m.head.of[si]], cm = (m) => Float32Array.from({ length: 3 * m.head.v }, (_, i) => at(m)[4 * Math.floor(i / 3) + (i % 3)] * file.step);
     for (const [id, partners, limit] of SEAMS) {
-      const own = here.filter((m) => m.head.id === id), others = here.filter((m) => partners.includes(m.head.id));
-      if (!own.length || !others.length) continue;
-      const grid = surfaceGrid(others.map((m) => ({ id: m.head.id, pos: cm(m), idx: m.index })), 0.6);
-      for (const m of own) { const P = cm(m); for (const [a, b] of rim(m, twin.get(m))) for (const t of [0.25, 0.75]) { const p = [0, 1, 2].map((k) => P[3 * a + k] * (1 - t) + P[3 * b + k] * t), d = grid.distance(...p, '', 0.6); if (d > (wide.get(id)?.d ?? -1)) wide.set(id, { d, limit, where: `${state}、${p.map((v) => v.toFixed(1)).join(' ')}` }); } }
+      for (const m of here) {
+        if (m.head.id !== id) continue;
+        // 作図で継ぎ足した、同じ構造の別の面も相手に数える
+        const others = here.filter((q) => q !== m && (q.head.id === id || partners.includes(q.head.id))), P = cm(m); if (!others.length) continue;
+        const grid = surfaceGrid(others.map((q) => ({ id: q.head.id, pos: cm(q), idx: q.index })), 0.6);
+        for (const [a, b] of rim(m, twin.get(m))) for (const t of [0.25, 0.75]) { const p = [0, 1, 2].map((k) => P[3 * a + k] * (1 - t) + P[3 * b + k] * t); if (CUTS[file.id]?.some((c) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < 1.4)) continue; const d = grid.distance(...p, '', 0.6); if (d > (wide.get(id)?.d ?? -1)) wide.set(id, { d, limit, where: `${state}、${p.map((v) => v.toFixed(1)).join(' ')}` }); }
+      }
     }
   }
   for (const [si] of file.states.entries()) for (const group of SMOOTH) for (const a of meshes) for (const b of meshes) {

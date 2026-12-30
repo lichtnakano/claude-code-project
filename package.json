@@ -13,8 +13,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "pack": "node pipeline/geometry/pack.mjs",
-    "check": "npm run typecheck && npm run lint && npm run build && node tests/residue.mjs && node tests/budget.mjs && node tests/shape.mjs && node tests/surface.mjs && node tests/holes.cjs",
-    "test": "playwright test -c tests/playwright.config.cjs --trace off"
+    "check": "npm run typecheck && npm run lint && npm run build && node tests/residue.mjs && node tests/budget.mjs && node tests/form.mjs && node tests/holes.cjs",
+    "test": "playwright test -c tests/playwright.config.cjs --trace off",
+    "offline": "node pipeline/offline.mjs && node tests/offline.cjs"
   },
   "dependencies": {
     "three": "0.160.0"
