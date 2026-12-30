@@ -14,7 +14,7 @@ KB = 1000
 LIMIT = {1024: 500 * KB, 512: 150 * KB}  # 1 組織あたりの合計（固有色・法線・粗さ・遮蔽）
 STEP = 3.0  # ファイルのままの端の段差（255 階調）。法線では約 0.4°、粗さでは 0.012 に当たり、見分けられない大きさ
 KINDS = ("albedo", "normal", "roughness", "ao")
-TISSUES = ("liver", "gallbladder", "serosa", "fat", "peritoneum", "areolar", "vessel")
+TISSUES = ("liver", "gallbladder", "serosa", "fat", "peritoneum", "muscle", "areolar", "vessel")
 
 
 def read(path: Path) -> np.ndarray:

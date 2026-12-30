@@ -3,7 +3,7 @@ import { Engine } from './scene/engine.ts';
 import type { Procedure } from './types.ts';
 
 const find = <T extends Element>(selector: string, kind: new () => T): T => { const e = document.querySelector(selector); if (!(e instanceof kind)) throw new Error(`${selector} がない`); return e; };
-const engine = new Engine(find('#view', HTMLCanvasElement)), status = find('#status', HTMLElement), list = find('#list', HTMLElement);
+const status = find('#status', HTMLElement), list = find('#list', HTMLElement), engine = new Engine(find('#view', HTMLCanvasElement), (message) => { status.textContent = message; });
 
 async function choose(p: Procedure): Promise<void> {
   status.textContent = '読み込み中';

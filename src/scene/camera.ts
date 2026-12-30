@@ -70,7 +70,7 @@ export class Orbit {
   }
 
   /** 画面の中央に写る点のまわりに回る */
-  private turn(dx: number, dy: number): void {
+  turn(dx: number, dy: number): void {
     const c = this.camera, forward = c.getWorldDirection(new Vector3()), pivot = c.position.clone().addScaledVector(forward, this.distance);
     const right = new Vector3().setFromMatrixColumn(c.matrixWorld, 0), tilt = forward.angleTo(this.axis), turn = new Quaternion().setFromAxisAngle(this.axis, -dx * TURN);
     const pitch = MathUtils.clamp(tilt + dy * TURN, 0.12, Math.PI - 0.12) - tilt;

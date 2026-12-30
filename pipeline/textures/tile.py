@@ -100,7 +100,7 @@ def cut_windows(surfaces: list[Surface], size: int, patch: int, rng: np.random.G
                 valid = s.valid[y0:y1, x0:x1] & disc[y0 - top : y1 - top, x0 - left : x1 - left]
                 if valid.sum() < enough:
                     continue
-                k = int(rng.integers(8))
+                k = int(rng.integers(4)) * 2 if s.grain else int(rng.integers(8))  # 線維のある組織は、向きの変わらない 4 通りだけ
                 value, valid = (np.rot90(a[:, ::-1] if k > 3 else a, k % 4) for a in (s.field[y0:y1, x0:x1], valid))
                 value, valid = np.ascontiguousarray(value), np.ascontiguousarray(valid)
                 core = core_of(valid)
@@ -227,6 +227,19 @@ def smooth_seams(canvas: Canvas, reach: float = 70.0) -> np.ndarray:
     return out
 
 
+def fade_cut_vessels(canvas: Canvas, field: np.ndarray) -> np.ndarray:
+    """貼り片の切れ目で断たれた血管を、切れ目へ向けて薄くする。深い層へ潜っていくように見え、断端が目立たない。"""
+    v, jump = canvas.value[..., 4], np.zeros((canvas.size, canvas.size), np.float32)
+    for axis in (0, 1):
+        cut = canvas.origin != np.roll(canvas.origin, -1, axis)
+        jump = np.maximum(jump, np.abs(v - np.roll(v, -1, axis)) * cut)
+    share = np.clip(wrap_blur(np.clip(jump - 0.15, 0, 1), 9) * 40, 0, 1)
+    clear = (1 - np.clip(field[..., 4], 0, 1)) ** 2 + 0.02
+    under = wrap_blur(field[..., :4] * clear[..., None], 9) / wrap_blur(clear, 9)[..., None]  # 血管のない所だけの平均
+    share = (share * np.clip(field[..., 4] * 1.5, 0, 1))[..., None]
+    return np.dstack([field[..., :4] * (1 - share) + under * share, field[..., 4] * (1 - share[..., 0])])
+
+
 def assemble(surfaces: list[Surface], size: int, patch: int, seed: int, limit: int = 80) -> tuple[np.ndarray, list[str], float]:
     """全面が覆われるまで貼り合わせる。戻り値：細部 5 面、貼った順の画像名、覆った割合。"""
     rng, canvas = np.random.default_rng(seed), Canvas(size)
@@ -243,7 +256,7 @@ def assemble(surfaces: list[Surface], size: int, patch: int, seed: int, limit: i
             q.used += (common(q, p) > 0.25) + 0.12 * (q.frame[:3] == p.frame[:3])
         if paste(canvas, p, y * size // COARSE, x * size // COARSE):
             order.append(p.frame)
-    return smooth_seams(canvas), order, float(canvas.filled.mean())
+    return fade_cut_vessels(canvas, smooth_seams(canvas)), order, float(canvas.filled.mean())
 
 
 def stack(surfaces: list[Surface], size: int, seed: int) -> tuple[np.ndarray, list[str], float]:

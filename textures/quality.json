@@ -2,7 +2,7 @@
  "tissues": {
   "liver": {
    "coverage": 1.0,
-   "pieces": 17,
+   "pieces": 21,
    "cases": [
     "03",
     "25"
@@ -26,52 +26,52 @@
    "seam": {
     "albedo": {
      "x": [
-      1.125,
-      1.285
+      0.986,
+      1.363
      ],
      "y": [
-      0.97,
-      1.356
+      0.9,
+      1.242
      ]
     },
     "normal": {
      "x": [
-      1.228,
-      1.326
+      0.827,
+      1.368
      ],
      "y": [
-      0.995,
-      1.349
+      0.931,
+      1.308
      ]
     },
     "roughness": {
      "x": [
-      0.964,
-      1.421
+      0.872,
+      1.49
      ],
      "y": [
-      1.141,
-      1.342
+      0.7,
+      1.484
      ]
     }
    },
    "leftoverHighlights": 0.0,
-   "broadUnevenness": 0.0061,
+   "broadUnevenness": 0.0055,
    "meanTiltDeg": 1.41,
    "leanDeg": 0.0,
    "roughness": [
-    0.253,
-    0.275,
-    0.325
+    0.254,
+    0.276,
+    0.33
    ]
   },
   "gallbladder": {
    "coverage": 1.0,
-   "pieces": 37,
+   "pieces": 27,
    "cases": [
     "03"
    ],
-   "highlightShareInPhotos": 0.0119,
+   "highlightShareInPhotos": 0.0156,
    "excludedShareInPhotos": 0.0,
    "lightColour": [
     [
@@ -106,42 +106,42 @@
    "seam": {
     "albedo": {
      "x": [
-      0.957,
-      1.353
+      1.103,
+      1.345
      ],
      "y": [
-      1.089,
-      1.353
+      1.365,
+      1.464
      ]
     },
     "normal": {
      "x": [
-      0.757,
-      1.516
+      1.17,
+      1.502
      ],
      "y": [
-      1.229,
-      1.479
+      1.572,
+      1.637
      ]
     },
     "roughness": {
      "x": [
-      0.866,
-      1.355
+      1.341,
+      1.374
      ],
      "y": [
-      1.092,
-      1.368
+      1.491,
+      1.505
      ]
     }
    },
    "leftoverHighlights": 0.0,
-   "broadUnevenness": 0.0056,
-   "meanTiltDeg": 2.06,
+   "broadUnevenness": 0.0084,
+   "meanTiltDeg": 2.11,
    "leanDeg": 0.0,
    "roughness": [
-    0.186,
-    0.214,
+    0.189,
+    0.218,
     0.277
    ]
   },
@@ -156,9 +156,17 @@
     "25",
     "29"
    ],
-   "highlightShareInPhotos": 0.013,
-   "excludedShareInPhotos": 0.0076,
+   "highlightShareInPhotos": 0.0215,
+   "excludedShareInPhotos": 0.01,
    "lightColour": [
+    [
+     1.38,
+     0.98
+    ],
+    [
+     1.37,
+     1.14
+    ],
     [
      1.27,
      0.98
@@ -199,48 +207,48 @@
    "seam": {
     "albedo": {
      "x": [
-      1.128,
-      1.449
+      0.602,
+      2.676
      ],
      "y": [
-      1.008,
-      1.479
+      0.74,
+      2.396
      ]
     },
     "normal": {
      "x": [
-      1.29,
-      1.756
+      0.598,
+      2.163
      ],
      "y": [
-      0.894,
-      1.719
+      0.865,
+      1.787
      ]
     },
     "roughness": {
      "x": [
-      0.863,
-      1.777
+      0.676,
+      1.784
      ],
      "y": [
-      0.752,
-      1.662
+      0.802,
+      1.789
      ]
     }
    },
    "leftoverHighlights": 0.0,
-   "broadUnevenness": 0.0097,
-   "meanTiltDeg": 1.98,
+   "broadUnevenness": 0.012,
+   "meanTiltDeg": 2.21,
    "leanDeg": 0.0,
    "roughness": [
-    0.222,
-    0.247,
-    0.353
+    0.228,
+    0.257,
+    0.329
    ]
   },
   "fat": {
-   "coverage": 1.0,
-   "pieces": 49,
+   "coverage": 0.9998,
+   "pieces": 44,
    "cases": [
     "10",
     "11",
@@ -309,51 +317,49 @@
    "seam": {
     "albedo": {
      "x": [
-      0.963,
-      1.408
+      0.928,
+      1.466
      ],
      "y": [
-      0.9,
-      1.447
+      1.213,
+      1.428
      ]
     },
     "normal": {
      "x": [
-      1.226,
-      1.497
+      0.987,
+      1.456
      ],
      "y": [
-      0.884,
-      1.418
+      1.267,
+      1.49
      ]
     },
     "roughness": {
      "x": [
-      0.901,
-      1.365
+      0.883,
+      1.535
      ],
      "y": [
-      0.764,
-      1.551
+      1.109,
+      1.458
      ]
     }
    },
    "leftoverHighlights": 0.0,
-   "broadUnevenness": 0.0117,
-   "meanTiltDeg": 9.82,
-   "leanDeg": 0.04,
+   "broadUnevenness": 0.0082,
+   "meanTiltDeg": 13.05,
+   "leanDeg": 0.03,
    "roughness": [
-    0.276,
-    0.312,
+    0.277,
+    0.321,
     0.427
    ]
   },
   "peritoneum": {
    "coverage": 1.0,
-   "pieces": 24,
+   "pieces": 22,
    "cases": [
-    "02",
-    "20",
     "25",
     "26",
     "30"
@@ -385,48 +391,125 @@
    "seam": {
     "albedo": {
      "x": [
-      0.881,
-      1.406
+      0.816,
+      1.501
      ],
      "y": [
-      0.959,
-      1.497
+      0.867,
+      1.419
      ]
     },
     "normal": {
      "x": [
-      0.923,
-      1.515
+      0.683,
+      1.442
      ],
      "y": [
-      0.901,
-      1.464
+      0.892,
+      1.325
      ]
     },
     "roughness": {
      "x": [
-      0.694,
-      1.505
+      0.777,
+      1.584
      ],
      "y": [
-      1.054,
-      1.464
+      1.076,
+      1.414
      ]
     }
    },
    "leftoverHighlights": 0.0,
-   "broadUnevenness": 0.0077,
-   "meanTiltDeg": 2.05,
+   "broadUnevenness": 0.0082,
+   "meanTiltDeg": 1.68,
    "leanDeg": 0.0,
    "roughness": [
-    0.269,
-    0.294,
-    0.356
+    0.273,
+    0.3,
+    0.354
+   ]
+  },
+  "muscle": {
+   "coverage": 1.0,
+   "pieces": 76,
+   "cases": [
+    "20",
+    "26"
+   ],
+   "highlightShareInPhotos": 0.0194,
+   "excludedShareInPhotos": 0.0,
+   "lightColour": [
+    [
+     1.12,
+     1.01
+    ],
+    [
+     1.13,
+     0.99
+    ],
+    [
+     1.26,
+     1.02
+    ],
+    [
+     1.18,
+     1.01
+    ],
+    [
+     1.18,
+     0.97
+    ],
+    [
+     1.23,
+     1.0
+    ]
+   ],
+   "seam": {
+    "albedo": {
+     "x": [
+      0.965,
+      1.216
+     ],
+     "y": [
+      0.975,
+      1.778
+     ]
+    },
+    "normal": {
+     "x": [
+      1.032,
+      1.26
+     ],
+     "y": [
+      1.207,
+      1.698
+     ]
+    },
+    "roughness": {
+     "x": [
+      0.813,
+      1.253
+     ],
+     "y": [
+      1.38,
+      1.9
+     ]
+    }
+   },
+   "leftoverHighlights": 0.0,
+   "broadUnevenness": 0.0129,
+   "meanTiltDeg": 2.71,
+   "leanDeg": 0.001,
+   "roughness": [
+    0.272,
+    0.302,
+    0.372
    ]
   },
   "areolar": {
    "coverage": 1.0,
-   "pieces": 41,
+   "pieces": 43,
    "cases": [
     "02",
     "18",
@@ -464,43 +547,43 @@
    "seam": {
     "albedo": {
      "x": [
-      0.9,
-      1.437
+      0.989,
+      1.419
      ],
      "y": [
-      1.297,
-      1.484
+      1.22,
+      1.404
      ]
     },
     "normal": {
      "x": [
-      0.906,
-      1.437
+      1.28,
+      1.445
      ],
      "y": [
-      1.343,
-      1.445
+      1.222,
+      1.424
      ]
     },
     "roughness": {
      "x": [
-      1.004,
-      1.365
+      0.995,
+      1.359
      ],
      "y": [
-      1.218,
-      1.335
+      0.997,
+      1.362
      ]
     }
    },
    "leftoverHighlights": 0.0,
-   "broadUnevenness": 0.0103,
-   "meanTiltDeg": 5.28,
+   "broadUnevenness": 0.011,
+   "meanTiltDeg": 5.3,
    "leanDeg": 0.004,
    "roughness": [
-    0.201,
-    0.233,
-    0.306
+    0.202,
+    0.237,
+    0.32
    ]
   },
   "vessel": {
@@ -538,42 +621,42 @@
     "albedo": {
      "x": [
       1.107,
-      1.149
+      1.159
      ],
      "y": [
-      0.942,
-      1.314
+      0.936,
+      1.302
      ]
     },
     "normal": {
      "x": [
-      1.147,
-      1.199
+      1.135,
+      1.219
      ],
      "y": [
-      1.01,
-      2.355
+      1.043,
+      2.281
      ]
     },
     "roughness": {
      "x": [
-      1.119,
-      1.26
+      1.017,
+      1.298
      ],
      "y": [
-      1.053,
-      1.41
+      1.042,
+      1.511
      ]
     }
    },
    "leftoverHighlights": 0.0,
-   "broadUnevenness": 0.004,
-   "meanTiltDeg": 2.39,
+   "broadUnevenness": 0.0042,
+   "meanTiltDeg": 2.42,
    "leanDeg": 0.0,
    "roughness": [
-    0.219,
-    0.238,
-    0.275
+    0.22,
+    0.241,
+    0.294
    ]
   }
  }

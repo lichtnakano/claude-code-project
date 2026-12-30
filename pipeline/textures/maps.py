@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import cv2
 import numpy as np
-from photo import LUMA, to_srgb
+from photo import LUMA, to_srgb, valley
 from tile import wrap_blur
 
 
@@ -18,14 +19,53 @@ class Maps:
     ao: np.ndarray
 
 
+def lobules(field: np.ndarray, radius: float) -> np.ndarray:
+    """脂肪の小葉を、溝で囲まれたふくらみとして起こす。単位は画素。
+
+    写真の明暗をそのまま高さにすると、細い溝だけが深く彫れて、小葉が平らになる。そこで、溝の位置だけを写真から取り、
+    溝を縁とする膜を内側から押し上げた形（遮蔽つきポアソン方程式の解の平方根）を高さとする。溝が弱い所は、浅くつながる。
+    """
+    red = field[..., 0] - field[..., 1]
+    around = lambda a: cv2.copyMakeBorder(a, 1, 1, 1, 1, cv2.BORDER_WRAP)  # noqa: E731  端の微分も、反対側の端とつなげて求める
+    groove = np.max([np.clip(valley(around(wrap_blur(field[..., 3], s)))[1:-1, 1:-1] * s**2, 0, None) for s in (2.5, 4, 6)], 0)  # 暗い谷と、その底を走る赤い血管
+    vessel = np.clip(red - wrap_blur(red, 20), 0, None)
+    groove = wrap_blur(groove / np.percentile(groove, 90) + 0.5 * vessel / np.percentile(vessel, 90), 1.0)
+    n = groove.shape[0]
+    hold = 16 / radius**2 + np.clip(cv2.resize(groove, (n // 2, n // 2), interpolation=cv2.INTER_AREA) - 0.25, 0, 2) ** 2
+    u = np.zeros_like(hold)
+    for _ in range(700):
+        u = (sum(np.roll(u, d, a) for d in (1, -1) for a in (0, 1)) + 1) / (4 + hold)
+    b = cv2.copyMakeBorder(u.astype(np.float32), 8, 8, 8, 8, cv2.BORDER_WRAP)
+    return 2 * np.sqrt(np.clip(cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)[16:-16, 16:-16], 0, None))
+
+
+def comb(field: np.ndarray, sigma: float) -> np.ndarray:
+    """線維のある組織：線維の向き（横）にだけぼかして、貼り片の境で短く途切れた筋をつなぐ。コントラストは元に戻す。"""
+    n = field.shape[0]
+    p = int(4 * sigma)
+    wide = cv2.copyMakeBorder(field, 0, 0, p, p, cv2.BORDER_WRAP)
+    long = np.dstack([cv2.GaussianBlur(wide[..., k], (0, 1), sigmaX=sigma, sigmaY=0.01)[:, p : p + n] for k in range(field.shape[2])])
+    out = 0.4 * field + 0.6 * long
+    return out * field.std((0, 1)) / np.maximum(out.std((0, 1)), 1e-6)
+
+
 def make(field: np.ndarray, chroma: np.ndarray, tissue: dict[str, Any]) -> Maps:
-    detail, height, vessel = field[..., :3], field[..., 3], np.clip(field[..., 4], 0, 1)
+    if "comb" in tissue:
+        field = comb(field, tissue["comb"])
+    height, vessel = field[..., 3], np.clip(field[..., 4], 0, 1)
+    tint, dark = tissue.get("vessel", (0, 0))  # 縮尺をそろえるときに薄まった血管を、写真の濃さ（色みと暗さ）に戻す
+    detail = tissue.get("gain", 1) * field[..., :3] * (1 + tint * vessel[..., None]) - dark * vessel[..., None]
     detail = detail - 0.9 * wrap_blur(detail.mean(2), 120)[..., None]  # タイルを並べたときに目立つ、広いむらを除く
     colour = np.exp(detail)
     colour = colour / colour.mean((0, 1)) * np.exp(chroma)
     colour *= tissue["luminance"] / (colour @ LUMA).mean()
 
+    if "vessel" in tissue and "lobule" not in tissue:  # 漿膜の下を走る血管は、色だけが透けて見える。暗さを谷と取り違えないように、まわりの高さで埋める
+        rest = 1 - np.clip(1.5 * wrap_blur(vessel, 1.5), 0, 0.98)
+        height = height * rest + wrap_blur(height * rest, 10) / wrap_blur(rest, 10) * (1 - rest)
     height = height - wrap_blur(height, 40)
+    if "lobule" in tissue:
+        height = wrap_blur(lobules(field, tissue["lobule"]) + 5 * (height - wrap_blur(height, 12)), 1.2)
     gx, gy = ((np.roll(height, -1, a) - np.roll(height, 1, a)) / 2 for a in (1, 0))
     k = tissue["slope"] / np.sqrt((gx**2 + gy**2).mean() + 1e-9)
     z = 1 / np.sqrt(1 + (gx * k) ** 2 + (gy * k) ** 2)

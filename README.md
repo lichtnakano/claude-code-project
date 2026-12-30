@@ -7,7 +7,7 @@
 | Phase | 内容 | 状態 |
 |---|---|---|
 | 1 | 旧コードの削除、TypeScript の土台、形の書き出し、実写画像からのテクスチャ生成 | [報告](docs/reports/修正報告_旧機能の削除と実写テクスチャ_v21.md) |
-| 2 | 材質の調整、V20・V21・実写の比較、描画時間とメモリの計測 | 未着手 |
+| 2 | 形のつなぎ目の修正、材質と光の調整、V20・V21・実写の比較、描画時間とメモリの計測 | [報告](docs/reports/修正報告_質感の調整と描画の軽量化_v21.md) |
 | 3 | タイトル画面、フリーモードとガイドモード（5 術式・40 手順） | 未着手 |
 
 設計は[実装計画](docs/plans/LAP_VIEW_v21_実装計画.md)に、過去の版の報告は [`docs/`](docs/README.md) にある。Version 20 までの画面・プログラム・形の生成工程は、コミット `d813ed6` から取り出せる。
@@ -19,23 +19,25 @@ Node.js 22.12 以降を使う。
 | コマンド | 内容 | 所要時間 |
 |---|---|---|
 | `npm ci` | 使うパッケージを入れる | 数秒 |
-| `npm run pack` | 形の原本から、術式ごとの配信データ `public/packs/*.json` と構造の型を作る。最初に 1 回と、原本や間引きの条件を変えたときに実行する | 約 1 分 |
+| `npm run pack` | 形の原本から、術式ごとの配信データ `public/packs/*.json` と構造の型を作る。最初に 1 回と、原本や間引きの条件を変えたときに実行する | 約 2 分 |
 | `npm run dev` | 開発用のページを開く | |
-| `npm run check` | 型チェック、Lint、組み立て（`dist/`）、削除漏れと容量の検査 | 約 10 秒 |
-| `npm test` | 画面の動作の検査（PC 1280×800、スマートフォン 390×844）。`npm run check` のあとに実行する。Playwright 1.63 が要る | 約 1 分 |
+| `npm run check` | 型チェック、Lint、組み立て（`dist/`）、削除漏れ・容量・形のつなぎ目・面の乱れ・面のすき間の検査。Playwright 1.63 が要る | 約 1 分半 |
+| `npm test` | 画面の動作の検査（PC 1280×800、スマートフォン 390×844）。`npm run check` のあとに実行する。Playwright 1.63 が要る | 約 1 分半 |
+| `node tests/speed.cjs` | 1 コマの描画時間を術式ごとに測る。ほかの処理を止めて実行する | 約 25 秒 |
 
 ## 構成
 
 | 場所 | 内容 |
 |---|---|
 | `src/main.ts`、`src/ui/`、`src/procedures/` | 画面と術式の一覧 |
-| `src/scene/` | 3D 表示。`codec.ts`（形の復元）、`pack.ts`（術式 1 つ分の読み込みと解放）、`textures.ts`、`material.ts`（材質）、`camera.ts`（視点の操作）、`engine.ts`（描画と露出） |
+| `src/scene/` | 3D 表示。`codec.ts`（形の復元）、`pack.ts`（術式 1 つ分の読み込みと解放）、`normals.ts`（変形した面の法線）、`textures.ts`、`material.ts`（材質と光）、`camera.ts`（視点の操作）、`engine.ts`（描画、露出、解像度の調整、描画が途切れたときの復元） |
 | `geometry/abdomen.glb` | 形の原本。5 術式・19 状態で見える構造を、Version 20 の計算結果から書き出した |
 | `geometry/viewpoints.json` | 間引きの細かさを決める視点。Version 20 の術式ガイドの視野から取った |
-| `pipeline/geometry/` | 原本の書き出し（`bake.cjs`、`gather.mjs`）と、配信データの作成（`pack.mjs`） |
-| `textures/` | 7 組織のテクスチャ（1024・512 px の WebP）、一覧 `index.json`、計測値 `quality.json`、出典 `ATTRIBUTION.json` |
+| `pipeline/geometry/` | 原本の書き出し（`bake.cjs`、`gather.mjs`）と、配信データの作成（`pack.mjs`：膜の重なりとつなぎ目の補正 `mend.mjs`、近くで粗く見える所の細分割 `refine.mjs`、間引き、展開図 `unwrap.mjs`、圧縮 `encode.mjs`。`raster.mjs` は、どの面が視野に写るかを調べる） |
+| `textures/` | 8 組織のテクスチャ（1024・512 px の WebP）、一覧 `index.json`、計測値 `quality.json`、出典 `ATTRIBUTION.json` |
 | `pipeline/textures/` | 実写画像からテクスチャを作る Python プログラム |
-| `tests/` | 削除漏れ、容量、画面の動作の検査 |
+| `pipeline/compare/` | V20（`before/`）・V21・実写を同じ縮尺で並べる比較図と、色調・反射・細部の計測 |
+| `tests/` | 削除漏れ（`residue.mjs`）、容量（`budget.mjs`）、形のつなぎ目（`shape.mjs`）、面の裏返り・刺さり合い・輪郭の角（`surface.mjs`）、面のすき間（`holes.cjs`）、画面の動作（`app.spec.cjs`）、描画時間（`speed.cjs`）の検査。`tests/fps/` は、実機のフレームレートを測るページ |
 
 座標の単位は cm で、x は患者の左、y は腹側、z は尾側を正とする。
 
@@ -57,10 +59,30 @@ npm run pack
 pip install -r pipeline/textures/requirements.txt
 python pipeline/textures/build.py --photos <写真のフォルダー> --out textures     # 約 50 秒
 python pipeline/textures/check.py textures                                       # 寸法、容量、継ぎ目、反射の残り、出典の検査。写真は要らない
-python pipeline/textures/sheet.py --photos <写真のフォルダー> --textures textures --out docs/figures/LAP_VIEW_v21_テクスチャと実写の比較.jpg
+python pipeline/textures/sheet.py --photos <写真のフォルダー> --textures textures --out docs/figures/LAP_VIEW_v21_Phase2_テクスチャと実写の比較.jpg
 ```
 
 使う写真と範囲、1 cm あたりの画素数、組織ごとの明るさと凹凸の強さは `pipeline/textures/sources.json` で指定する。
+
+## 実写と比べる
+
+V20 の術式ガイドと同じ視点で V21 を描き、組織ごとに同じ大きさの区画を切り出して実写と並べる。視点と切り出す範囲は `pipeline/compare/views.json` で指定する。
+
+```
+GL=mesa LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node pipeline/compare/shoot.cjs       # V21 の撮影。約 1 分
+python pipeline/compare/measure.py --photos <写真のフォルダー>                   # 切り出しと計測
+node pipeline/compare/sheet.cjs <組織の比較.jpg> <視野の比較.jpg>                # 比較図 2 枚
+```
+
+撮影では、ブラウザーに付属するソフトウェア描画（SwiftShader）の代わりに Mesa を使う（`xvfb` と Mesa の OpenGL が要る）。SwiftShader では、縁をなめらかにする処理で、物の輪郭に暗い点が出るためである。検査と描画時間の計測は SwiftShader で行う。
+
+## 実機のフレームレートを測る
+
+```
+npx vite build -c tests/fps/vite.config.ts                                       # dist-fps/ に、計測用のページを組み立てる
+```
+
+5 術式を 10 秒ずつ動かし、元の解像度のままと、自動調整ありの 2 通りで、1 秒あたりのコマ数を表に出す。公開版には含めない。
 
 ## 出典と使用条件
 

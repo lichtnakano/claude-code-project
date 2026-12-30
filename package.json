@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "pack": "node pipeline/geometry/pack.mjs",
-    "check": "npm run typecheck && npm run lint && npm run build && node tests/residue.mjs && node tests/budget.mjs",
+    "check": "npm run typecheck && npm run lint && npm run build && node tests/residue.mjs && node tests/budget.mjs && node tests/shape.mjs && node tests/surface.mjs && node tests/holes.cjs",
     "test": "playwright test -c tests/playwright.config.cjs --trace off"
   },
   "dependencies": {

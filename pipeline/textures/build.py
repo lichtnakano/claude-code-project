@@ -1,4 +1,4 @@
-"""実写画像から 7 組織の PBR テクスチャを作り、WebP・一覧・計測値・出典の記録を書き出す。
+"""実写画像から 8 組織の PBR テクスチャを作り、WebP・一覧・計測値・出典の記録を書き出す。
 
 使い方：python build.py --photos <DSAD の画像を展開したフォルダー> [--out ../../textures] [--only liver,fat]
 写真そのものは、このリポジトリに含めない。使った写真は、識別子と SHA-256 で特定できる。
@@ -25,7 +25,7 @@ from tile import assemble, stack
 
 HERE = Path(__file__).parent
 SIZES = (1024, 512)
-QUALITY = {"albedo": {1024: 92, 512: 92}, "normal": {1024: 88, 512: 88}, "roughness": {1024: 88, 512: 92}, "ao": {1024: 82, 512: 82}}
+QUALITY = {"albedo": {1024: 92, 512: 92}, "normal": {1024: 88, 512: 88}, "roughness": {1024: 92, 512: 92}, "ao": {1024: 82, 512: 82}}
 
 
 def webp(a: np.ndarray, quality: int) -> bytes:
@@ -61,10 +61,11 @@ def build(job: tuple[str, dict[str, Any], Path, Path]) -> tuple[str, dict[str, A
         surfaces.append(extract(cv2.imread(str(path)), source, tissue, SIZES[0]))
     join = assemble(surfaces, SIZES[0], tissue["patch"], tissue["seed"]) if "patch" in tissue else stack(surfaces, SIZES[0], tissue["seed"])
     field, order, covered = join
-    # 平均の色は、症例ごとの平均をさらに平均する。枚数の多い症例に偏らせない
+    # 平均の色は、症例ごとの平均をさらに平均する。枚数の多い症例に偏らせない。照明が青に寄った写真（"tone": false）は、模様だけを使う
     cases: dict[str, list[np.ndarray]] = {}
-    for s in surfaces:
-        cases.setdefault(s.frame[:3], []).append(s.chroma)
+    for source, s in zip(tissue["sources"], surfaces, strict=True):
+        if source.get("tone", True):
+            cases.setdefault(s.frame[:3], []).append(s.chroma)
     maps = make(field, np.mean([np.mean(v, 0) for v in cases.values()], 0), tissue)
     reach = round(max(0.2, float(np.percentile(np.abs(maps.normal[..., :2]), 99.9))), 3)
     sizes: dict[str, dict[str, int]] = {}
@@ -81,6 +82,7 @@ def build(job: tuple[str, dict[str, Any], Path, Path]) -> tuple[str, dict[str, A
         "normalReach": reach,
         "mean": [round(float(v), 4) for v in linear.mean((0, 1))],
         "luminance": round(float((linear @ LUMA).mean()), 4),
+        "roughness": round(float(maps.roughness.mean()), 3),
         "bytes": sizes,
     }
     report = {

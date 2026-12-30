@@ -6,6 +6,7 @@
 // ・位置：辺を共有する三角形から平行四辺形で予測し、差を書く（1 刻み = step cm）
 // ・法線：復元した三角形から計算した法線との差を、八面体写像の 8 ビット × 2 で書く
 // ・色：明るさと 2 つの色比に分け、隣の頂点との差を書く
+// ・展開図の座標：辺を共有する三角形を、形を保ったまま平面へ開いて予測し、差を書く（1 刻み = UV_STEP cm）
 
 export type Vec3 = readonly [number, number, number];
 
@@ -25,8 +26,12 @@ export interface MeshHeader {
   deep?: 1;
   /** 部分の番号の列をもつ（骨盤の腹膜） */
   parts?: 1;
+  /** 部分のうち、面の全体と違う組織で描くものの組織 */
+  also?: string[];
   /** 2 つ目の組織（脂肪）の割合の列をもつ */
   blend?: 1;
+  /** 展開図の座標をもたない（器具と領域。テクスチャを貼らない） */
+  plain?: 1;
 }
 
 export interface PackFile {
@@ -45,8 +50,8 @@ export interface PackFile {
   data: string;
 }
 
-/** 列の並び。i：三角形、p：位置、n：法線、c：色、d：状態ごとの差、b：2 つ目の組織、k：部分 */
-export const STREAMS = ['iCode', 'iData', 'pLo', 'pHi', 'n', 'cY', 'cA', 'cB', 'dLo', 'dHi', 'dY', 'b', 'k'] as const;
+/** 列の並び。i：三角形、p：位置、n：法線、c：色、d：状態ごとの差、b：2 つ目の組織、k：部分、u：展開図の座標 */
+export const STREAMS = ['iCode', 'iData', 'pLo', 'pHi', 'n', 'cY', 'cA', 'cB', 'dLo', 'dHi', 'dY', 'b', 'k', 'uLo', 'uHi'] as const;
 export type StreamName = (typeof STREAMS)[number];
 
 export interface DecodedMesh {
@@ -59,7 +64,12 @@ export interface DecodedMesh {
   /** 形ごとの色（線形の赤・緑・青、2 つ目の組織の割合） */
   color: Uint8Array[];
   part: Uint8Array | null;
+  /** 展開図の座標（u, v）。単位は UV_STEP */
+  uv: Int16Array;
 }
+
+/** 展開図の座標の 1 刻み（cm）。テクスチャの約 1 画素に当たる */
+export const UV_STEP = 0.01;
 
 /** 辺と頂点の履歴の長さ。書き出し側と共通 */
 export const EDGES = 15, VERTS = 14;
@@ -139,15 +149,25 @@ export function mean(q: ArrayLike<number>, size: number, pred: Int32Array, i: nu
   const a = pred[3 * i]!, b = pred[3 * i + 1]!; return a < 0 ? 0 : b < 0 ? q[size * a + k]! : (q[size * a + k]! + q[size * b + k]!) >> 1;
 }
 
+/** 展開図の座標の予測。i を含む三角形を、辺 ab を共有する三角形（c）の反対側へ、形を保ったまま開く */
+export function unfold(uv: Int16Array, p: Int16Array, pred: Int32Array, i: number, scale: number): [number, number] {
+  const a = pred[3 * i]!, b = pred[3 * i + 1]!, c = pred[3 * i + 2]!; if (a < 0) return [0, 0];
+  const au = uv[2 * a]!, av = uv[2 * a + 1]!; if (b < 0) return [au, av];
+  const far = (m: number, n: number): number => { const x = p[4 * m]! - p[4 * n]!, y = p[4 * m + 1]! - p[4 * n + 1]!, z = p[4 * m + 2]! - p[4 * n + 2]!; return x * x + y * y + z * z; };
+  const eu = uv[2 * b]! - au, ev = uv[2 * b + 1]! - av, e = Math.sqrt(eu * eu + ev * ev), l2 = far(a, b), l = Math.sqrt(l2); if (e === 0 || l === 0) return [au, av];
+  const d2 = far(i, a), s = (d2 - far(i, b) + l2) / (2 * l), h = Math.sqrt(Math.max(d2 - s * s, 0)) * (eu * (uv[2 * c + 1]! - av) - ev * (uv[2 * c]! - au) > 0 ? -1 : 1), x = eu / e, y = ev / e, along = (s - l / 2) * scale, up = h * scale;
+  return [Math.round(au + eu / 2 + x * along - y * up), Math.round(av + ev / 2 + y * along + x * up)];
+}
+
 const bytesFromBase64 = (s: string): Uint8Array<ArrayBuffer> => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 
 export async function unpack(file: PackFile): Promise<DecodedMesh[]> {
   const body = new Blob([bytesFromBase64(file.data)]).stream().pipeThrough(new DecompressionStream('deflate')), all = new Uint8Array(await new Response(body).arrayBuffer());
   const S = {} as Record<StreamName, Reader>; let off = 0; STREAMS.forEach((k, i) => { S[k] = new Reader(all.subarray(off, (off += file.sizes[i]!))); });
-  return file.meshes.map((h) => decodeMesh(h, S));
+  return file.meshes.map((h) => decodeMesh(h, S, file.step / UV_STEP));
 }
 
-function decodeMesh(head: MeshHeader, S: Record<StreamName, Reader>): DecodedMesh {
+function decodeMesh(head: MeshHeader, S: Record<StreamName, Reader>, scale: number): DecodedMesh {
   const { v: n, t, s } = head, { index, pred } = decodeIndex(S.iCode, S.iData, t, n), base = new Int16Array(n * 4), normal = new Int8Array(n * 4), code = [S.cY, S.cA, S.cB].map(() => new Uint8Array(n)), position = [base], color: Uint8Array[] = [];
   for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) base[4 * i + k] = near(base, 4, pred, i, k) + unzig(S.pLo.u8() | (S.pHi.u8() << 8));
   const g = areaNormals(index, base, n);
@@ -163,5 +183,6 @@ function decodeMesh(head: MeshHeader, S: Record<StreamName, Reader>): DecodedMes
   }
   if (head.blend) { const b = new Uint8Array(n); for (let i = 0; i < n; i++) { b[i] = mean(b, 1, pred, i, 0) + S.b.u8(); for (const c of color) c[4 * i + 3] = b[i]!; } }
   let part: Uint8Array | null = null; if (head.parts) { part = new Uint8Array(n); for (let i = 0; i < n; i++) { const a = pred[3 * i]!; part[i] = (a < 0 ? 0 : part[a]!) ^ S.k.u8(); } }
-  return { head, index, position, normal, color, part };
+  const uv = new Int16Array(n * 2); if (!head.plain) for (let i = 0; i < n; i++) { const q = unfold(uv, base, pred, i, scale); for (let k = 0; k < 2; k++) uv[2 * i + k] = q[k]! + unzig(S.uLo.u8() | (S.uHi.u8() << 8)); }
+  return { head, index, position, normal, color, part, uv };
 }

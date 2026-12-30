@@ -1,6 +1,6 @@
 // 配信用の形データの書き出し。復元側は src/scene/codec.ts で、履歴の長さと予測の式を共有する。
 import { deflateSync } from 'node:zlib';
-import { EDGES, VERTS, STREAMS, RATIO, ZERO, Reader, areaNormals, decodeIndex, mean, near, octEncode } from '../../src/scene/codec.ts';
+import { EDGES, VERTS, STREAMS, RATIO, ZERO, Reader, UV_STEP, areaNormals, decodeIndex, mean, near, octEncode, unfold } from '../../src/scene/codec.ts';
 
 const zig = (v) => ((v << 1) ^ (v >> 31)) >>> 0;
 class Bytes { constructor() { this.a = []; } u8(v) { this.a.push(v & 255); } varint(v) { while (v > 127) { this.a.push((v & 127) | 128); v >>>= 7; } this.a.push(v); } }
@@ -19,8 +19,8 @@ function encodeIndex(index, S) {
   }
 }
 
-/** mesh：index、position（形ごとの整数 x, y, z）、normal、color（形ごとの線形の赤・緑・青 0〜255）、blend・part（あれば） */
-export function encodeMesh(mesh, S) {
+/** mesh：index、position（形ごとの整数 x, y, z、1 刻み step cm）、normal、color（形ごとの線形の赤・緑・青 0〜255）、blend・part・uv（あれば） */
+export function encodeMesh(mesh, S, step) {
   const n = mesh.position[0].length / 3, from = [S.iCode.a.length, S.iData.a.length]; encodeIndex(mesh.index, S);
   const { index, pred } = decodeIndex(new Reader(Uint8Array.from(S.iCode.a.slice(from[0]))), new Reader(Uint8Array.from(S.iData.a.slice(from[1]))), mesh.index.length / 3, n), base = new Int16Array(4 * n);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) base[4 * i + k] = mesh.position[0][3 * i + k];
@@ -37,6 +37,7 @@ export function encodeMesh(mesh, S) {
   }
   if (mesh.blend) for (let i = 0; i < n; i++) S.b.u8(mesh.blend[i] - mean(mesh.blend, 1, pred, i, 0));
   if (mesh.part) for (let i = 0; i < n; i++) { const a = pred[3 * i]; S.k.u8((a < 0 ? 0 : mesh.part[a]) ^ mesh.part[i]); }
+  if (mesh.uv) { const uv = Int16Array.from(mesh.uv); for (let i = 0; i < n; i++) { const q = unfold(uv, base, pred, i, step / UV_STEP); for (let k = 0; k < 2; k++) i16(S.uLo, S.uHi, uv[2 * i + k] - q[k]); } }
 }
 
 export function finish(S) {

@@ -29,6 +29,7 @@ class Surface:
     glare: float  # 範囲の中で反射が占める割合
     excluded: float  # 範囲の中で、器具などとして除いた割合
     light: tuple[float, float] | None
+    grain: bool = False  # 線維の向きを横にそろえてある（筋）
 
 
 def to_light(display: np.ndarray) -> np.ndarray:
@@ -73,6 +74,12 @@ def local_plane(a: np.ndarray, weight: np.ndarray, sigma: float) -> np.ndarray:
     det = xx * yy - xy**2
     fit = mean + (yy * px - xy * py) / det * (x - cx) + (xx * py - xy * px) / det * (y - cy)
     return cv2.resize(fit.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def valley(a: np.ndarray) -> np.ndarray:
+    """谷の鋭さ：2 次微分の最大の固有値。暗い線の上で正になる。"""
+    xx, yy = (cv2.Sobel(a, cv2.CV_32F, *d, ksize=3) / 4 for d in ((2, 0), (0, 2)))
+    return (xx + yy) / 2 + np.hypot((xx - yy) / 2, cv2.Sobel(a, cv2.CV_32F, 1, 1, ksize=3) / 4)
 
 
 def highlights(bgr: np.ndarray) -> np.ndarray:
@@ -184,7 +191,25 @@ def extract(bgr: np.ndarray, source: dict[str, Any], tissue: dict[str, Any], til
     if "line" not in source:  # 光が斜めに当たる縁は、陰が濃く、模様も遠近で縮むため使わない
         valid &= steep < tissue.get("steep", 0.65)
         valid = cv2.morphologyEx(valid.astype(np.uint8), cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)) > 0
-    return Surface(source["frame"], field, valid, chroma, share, excluded, light)
+    if tissue.get("grain"):
+        field, valid = level(field, valid)
+    return Surface(source["frame"], field, valid, chroma, share, excluded, light, bool(tissue.get("grain")))
+
+
+def level(field: np.ndarray, valid: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """線維の向きが横になるように回す。向きは、明るさの勾配の主軸（構造テンソル）から求める。"""
+    bright = field[..., :3].mean(2)
+    fine = blur(bright, 1.5) - blur(bright, 7)
+    on = cv2.erode(valid.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    gx, gy = (np.clip(cv2.Sobel(fine, cv2.CV_32F, *d), -0.5, 0.5)[on] for d in ((1, 0), (0, 1)))
+    across = 0.5 * np.arctan2(2 * (gx * gy).mean(), (gx**2 - gy**2).mean())  # 勾配の向き＝線維に直交する向き
+    h, w = valid.shape
+    turn = cv2.getRotationMatrix2D((w / 2, h / 2), float(np.degrees(across)) - 90, 1)
+    c, d = np.abs(turn[0, :2])
+    size = (int(h * d + w * c) + 1, int(h * c + w * d) + 1)
+    turn[:, 2] += [size[0] / 2 - w / 2, size[1] / 2 - h / 2]
+    spread = np.dstack([cv2.warpAffine(field[..., k], turn, size, flags=cv2.INTER_CUBIC) for k in range(field.shape[2])])
+    return spread, cv2.warpAffine(valid.astype(np.uint8), turn, size, flags=cv2.INTER_NEAREST) > 0
 
 
 def separate(bgr: np.ndarray, use: np.ndarray, tissue: dict[str, Any]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -200,16 +225,18 @@ def separate(bgr: np.ndarray, use: np.ndarray, tissue: dict[str, Any]) -> tuple[
     chroma = np.median(colour[use], 0)
     # 色の細部は、映像の圧縮で落ちている細かさのぶんだけぼかす（暗い写真の色ノイズを拾わない）
     colour = np.dstack([local_mean(colour[..., k], weight + 1e-3, 1.8) - local_plane(colour[..., k], weight, tissue["sigma"]) for k in range(3)])
-    # 血管：周囲より赤く、かつ暗い細い線
+    # 血管：まわりより赤い、暗い線。線らしさは、明るさの 2 次微分（谷の鋭さ）で測る
     red = colour[..., 0] - colour[..., 1]
-    redder = np.clip((blur(red, 1) - local_mean(red, weight, 14) - 0.035) / 0.16, 0, 1)
-    darker = np.clip((local_mean(detail, weight, 14) - blur(detail, 1)) / 0.12, 0, 1)
-    vessel = redder * darker
+    line = np.max([valley(local_mean(detail, weight + 1e-3, s)) * s**2 for s in (1.5, 2.5, 4.5)], 0)
+    redder = local_mean(red, weight + 1e-3, 2) - local_mean(red, weight, 16)
+    vessel = np.clip((line - 0.012) / 0.05, 0, 1) * np.clip((redder - tissue.get("redness", -0.02)) / 0.05, 0, 1)
     # 起伏：血管の暗さは色によるもので、くぼみではない。脂肪は小葉の境の溝に血管が走るため、そのまま使う
     solid = weight * (1 if tissue.get("grooves") else 1 - 0.9 * vessel) + 1e-3
     middle = local_mean(detail, solid, 5.0)
     height = middle + 0.35 * local_mean(detail, solid, 1.6)
     fine = detail - tissue["shading"] * middle
     fine = np.where(fine < 0, -0.8 * np.tanh(-fine / 0.8), fine)  # 血液や焦げの黒い点が、反復して目立つのを抑える
-    albedo = colour * tissue.get("tint", 1) + fine[..., None]
+    # 写真ごとに違う広い色むらだけを弱め、血管の赤みは残す
+    wide = np.dstack([local_mean(colour[..., k], weight + 1e-3, 14) for k in range(3)])
+    albedo = colour - (1 - tissue.get("tint", 1)) * wide + fine[..., None]
     return np.dstack([albedo, height, vessel]).astype(np.float32), chroma, steep

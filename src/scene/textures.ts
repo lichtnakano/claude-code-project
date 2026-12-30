@@ -19,6 +19,8 @@ export interface Tissue {
   tileCm: number;
   normalReach: number;
   mean: Vec3;
+  /** 粗さの平均 */
+  roughness: number;
   dispose(): void;
 }
 
@@ -81,7 +83,7 @@ export async function loadTissue(renderer: WebGLRenderer, id: TissueId, size: 10
   plane.dispose();
   for (const t of [albedo, normal, roughness, ao]) { (t.image as ImageBitmap).close(); t.dispose(); }
   return {
-    color: color.texture, relief: relief.texture, size, tileCm: entry.tileCm, normalReach: entry.normalReach, mean: entry.mean as unknown as Vec3,
+    color: color.texture, relief: relief.texture, size, tileCm: entry.tileCm, normalReach: entry.normalReach, mean: entry.mean as unknown as Vec3, roughness: entry.roughness,
     dispose() { color.dispose(); relief.dispose(); },
   };
 }

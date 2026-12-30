@@ -1,6 +1,6 @@
 {
  "generatedBy": "pipeline/textures/build.py",
- "generatedOn": "2026-12-29",
+ "generatedOn": "2026-12-30",
  "datasets": {
   "DSAD": {
    "id": "DSAD",
@@ -125,6 +125,14 @@
    "license": "CC BY 4.0",
    "cases": 6,
    "frames": [
+    {
+     "id": "p25_28",
+     "sha256": "98b7e099736fe2b367c373670c64f3bf762b69a5de5e03c14bd5c8a1c96347b6"
+    },
+    {
+     "id": "p25_42",
+     "sha256": "fdb59d284812d1fc5d0b8e37821636290f8d715dbbf8276c066d473b53cdc788"
+    },
     {
      "id": "p24_19",
      "sha256": "8ef79a750c17fd178777e5b51cc0c15954fd72432d8b2e0349dddd9842dd45c3"
@@ -251,7 +259,7 @@
    ],
    "dataset": "DSAD",
    "license": "CC BY 4.0",
-   "cases": 5,
+   "cases": 3,
    "frames": [
     {
      "id": "p25_42",
@@ -284,6 +292,48 @@
     {
      "id": "p02_17",
      "sha256": "3dd6c283f1762ebeeeee20fef3866b94126b5f456c5cd64437e9f985123e8016"
+    }
+   ]
+  },
+  "muscle": {
+   "name": "筋（腹壁・腸腰筋・骨盤壁）",
+   "files": [
+    "1024/muscle_albedo.webp",
+    "1024/muscle_normal.webp",
+    "1024/muscle_roughness.webp",
+    "1024/muscle_ao.webp",
+    "512/muscle_albedo.webp",
+    "512/muscle_normal.webp",
+    "512/muscle_roughness.webp",
+    "512/muscle_ao.webp"
+   ],
+   "dataset": "DSAD",
+   "license": "CC BY 4.0",
+   "cases": 2,
+   "frames": [
+    {
+     "id": "p26_00",
+     "sha256": "d0000e368c2c75dd427ecba48dec9b5a1d28fd8cf82b6b96ec191019547abd82"
+    },
+    {
+     "id": "p26_02",
+     "sha256": "7727e4af2ac38a27be01b34072377871e5b414b1f67d616142d53a239cc946f8"
+    },
+    {
+     "id": "p26_08",
+     "sha256": "e6d91d8c325fd54c137f3c735fe430d716469a445259b21cfe75c561b1e646b3"
+    },
+    {
+     "id": "p26_44",
+     "sha256": "b187fb57f0355d5d5d09723aad277fc72891566a443c7f16b9bad677e21fd452"
+    },
+    {
+     "id": "p20_57",
+     "sha256": "0c83240dddd7ad193a3953748f52cb90d90bf4ca463d0ee8788f836bbe4ddb0e"
+    },
+    {
+     "id": "p20_63",
+     "sha256": "c9c7237ceed1a6d75a6dbf280fdffe13b1b6b21c2911304a884b80cbc79f474c"
     }
    ]
   },

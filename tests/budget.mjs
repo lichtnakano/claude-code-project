@@ -11,7 +11,7 @@ console.log('テクスチャ 1 組（4 枚の合計）  1024 px（上限 500 KB�
 const shell = ['dist/index.html', ...fs.readdirSync(path.join(ROOT, 'dist/assets')).filter((f) => /\.(js|css)$/.test(f)).map((f) => `dist/assets/${f}`)].reduce((n, f) => n + size(f), 0);
 console.log(`初期ロード（画面と処理 ${KB(shell).trim()} KB ＋ 形 ＋ その術式で使うテクスチャ）  1024 px、512 px（どちらも上限 5 MB）`);
 for (const f of fs.readdirSync(path.join(ROOT, 'dist/packs'))) {
-  const used = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/packs', f), 'utf8')).meshes.flatMap((m) => [STRUCTURES[m.id].tissue, ...(m.blend ? ['fat'] : [])]).filter((t) => tissues.includes(t)));
+  const used = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/packs', f), 'utf8')).meshes.flatMap((m) => [STRUCTURES[m.id].tissue, ...(m.also ?? []), ...(m.blend ? ['fat'] : [])]).filter((t) => tissues.includes(t)));
   row(f.replace('.json', ''), [1024, 512].map((px) => [shell + size(`dist/packs/${f}`) + [...used].reduce((n, t) => n + sum(t, px), 0), FIRST]));
 }
 process.exit(bad ? 1 : 0);
