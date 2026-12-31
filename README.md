@@ -9,8 +9,8 @@
 | 段階 | 内容 | 状態 |
 |---|---|---|
 | 1 | 低品質だった術式と神経の削除、鉗子 10 種とトロッカーの形・材質、支点の拘束、斜視鏡のカメラ、32 手順の規定視野と器具の配置 | 完了 |
-| 2 | 手順の間の連続した動き（時間軸と、胆嚢摘出術・虫垂切除術の 14 遷移） | 作業中 |
-| 3 | TAPP のヘルニア門の陥凹、外側大腿皮神経の露出、7 遷移 | |
+| 2 | 手順の間の連続した動き（時間軸と、胆嚢摘出術・虫垂切除術の 14 遷移） | 完了 |
+| 3 | TAPP のヘルニア門の陥凹、外側大腿皮神経の露出、7 遷移 | 作業中 |
 | 4 | 子宮全摘術の骨盤の作り直しと 7 遷移、総合検査、報告 | |
 
 公開ページの更新と `main` への統合は、報告への了承を得てから行う。設計は[実装計画](docs/plans/LAP_VIEW_v22_実装計画.md)に、過去の版の報告は [`docs/`](docs/README.md) にある。Version 21 はブランチ `v21` にあり、Version 20 までの画面・プログラム・形の生成工程は、コミット `d813ed6` から取り出せる。
@@ -40,13 +40,13 @@ Node.js 22.12 以降を使う。
 | `geometry/abdomen.glb` | 形の原本。4 術式で見える構造を、Version 20 の計算結果から書き出した |
 | `geometry/viewpoints.json` | 間引きの細かさを決める視点。Version 20 の術式ガイドの視野から取った |
 | `pipeline/geometry/` | 原本の書き出し（`bake.cjs`、`gather.mjs`）と、配信データの作成（`pack.mjs`：膜の重なりとつなぎ目の補正 `mend.mjs`、近くで粗く見える所の細分割 `refine.mjs`、間引き、展開図 `unwrap.mjs`、書き出し `assemble.mjs`、圧縮 `encode.mjs`。`raster.mjs` は、どの面が視野に写るかを調べる） |
-| `pipeline/steps/` | 手順の作図。切開線、クリップ、結紮、切離した管と膜、剥離面、メッシュ、縫合、腟断端を、術式ごとに形へ書き加え、腹壁にトロッカーの孔をあける（`port.mjs`） |
+| `pipeline/steps/` | 手順の作図。切開線、クリップ、結紮、切離した管と膜、剥離面、メッシュ、縫合、腟断端を、術式ごとに形へ書き加え、腹壁にトロッカーの孔をあける（`port.mjs`）。手順と手順の間で組織を動かすための形も、ここで作る（`move.mjs`、腸は `gut.mjs`、メッシュは `cloth.mjs`） |
 | `pipeline/title/render.cjs`、`title/` | タイトル画面の画像と、それを描くプログラム |
 | `pipeline/offline.mjs` | 1 ファイルの HTML の組み立て |
 | `textures/` | 8 組織のテクスチャ（1024・512 px の WebP）、一覧 `index.json`、計測値 `quality.json`、出典 `ATTRIBUTION.json` |
 | `pipeline/textures/` | 実写画像からテクスチャを作る Python プログラム |
 | `pipeline/compare/` | V20（`before/`）・V22・実写を同じ縮尺で並べる比較図と、色調・反射・細部の計測 |
-| `tests/` | 削除漏れ（`residue.mjs`）、容量（`budget.mjs`）、形のつなぎ目（`shape.mjs`）、面の裏返り・刺さり合い・輪郭の角（`surface.mjs`）、文献の値と比べた作図の位置（`anatomy.mjs`）、面のすき間（`holes.cjs`）、全手順の表示（`steps.spec.cjs`）、操作・復旧・メモリ（`app.spec.cjs`）、器具の支点（`rig.spec.cjs`）、鏡筒の可動域（`scope.spec.cjs`）、1 ファイルの HTML（`offline.cjs`）、描画時間（`speed.cjs`）の検査。`form.mjs` は、`shape.mjs`・`surface.mjs`・`anatomy.mjs` を術式ごとに分けて同時に進める。`tests/lab/` は、好きな手順の位置と視野を描く、検査と作図のページ、`tests/fps/` は、実機のフレームレートを測るページ |
+| `tests/` | 削除漏れ（`residue.mjs`）、容量（`budget.mjs`）、形のつなぎ目（`shape.mjs`）、面の裏返り・刺さり合い・輪郭の角（`surface.mjs`）、文献の値と比べた作図の位置（`anatomy.mjs`）、面のすき間（`holes.cjs`）、全手順の表示（`steps.spec.cjs`）、操作・復旧・メモリ（`app.spec.cjs`）、器具の支点（`rig.spec.cjs`）、鏡筒の可動域（`scope.spec.cjs`）、手順の間の連続性と時間（`motion.spec.cjs`）、1 ファイルの HTML（`offline.cjs`）、描画時間（`speed.cjs`）の検査。`form.mjs` は、`shape.mjs`・`surface.mjs`・`anatomy.mjs` を術式ごとに分けて同時に進める。`tests/lab/` は、好きな手順の位置と視野を描く、検査と作図のページ、`tests/fps/` は、実機のフレームレートを測るページ |
 
 座標の単位は cm で、x は患者の左、y は腹側、z は尾側を正とする。
 

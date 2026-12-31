@@ -1,4 +1,5 @@
-// 見えている面の検査。術式ガイドの全視点（geometry/viewpoints.json）と全状態を、スマートフォンと PC の画面の大きさで描き、次の 3 つを数える。
+// 見えている面の検査。手順の状態は、V20 の術式ガイドの全視点（geometry/viewpoints.json）と、その手順の規定視野から、遷移の途中だけで使う状態は、
+// その瞬間の規定の視野から、スマートフォンと PC の画面の大きさで描き、次の 3 つを数える。
 //   裏返り：閉じた形の同じ面の中で、三角形の向きが少数派になっている画素（薄い膜の表と裏が入れ替わって、まだらになった所）
 //   刺さり合い：重なった膜どうし（腹壁・後腹膜・骨盤の腹膜・開いた面）が、縁でない所で前後に入れ替わる境目の長さ
 //   輪郭の角：輪郭の折れ線の角のうち、なめらかな曲線から 4 画素（実画素）以上ずれるもの
@@ -9,16 +10,23 @@ import path from 'node:path';
 import { SCREENS, raster } from '../pipeline/geometry/raster.mjs';
 import { unpack } from '../src/scene/codec.ts';
 import { STRUCTURES } from '../src/generated/structures.ts';
-import { twins } from '../src/scene/normals.ts';
+import { PROCEDURES } from '../src/procedures/index.ts';
+import { Path, sightline } from '../src/scene/scope.ts';
 
 const ROOT = path.join(import.meta.dirname, '..'), VIEWS = JSON.parse(fs.readFileSync(path.join(ROOT, 'geometry/viewpoints.json'), 'utf8')), only = process.argv.slice(2);
 const SHEET = /^(abdominalWall|retroperitoneum|pelvis|pelvisOpen)$/, CORNER = 4;
 /** 上限：裏返り（構造ごとの、見える画素に占める割合 %）、刺さり合い（1 視野の画素）、輪郭の角（1 術式の数） */
 const LIMIT = { back: 1, cross: 20, corner: 25 };
 
+/** どの形でも位置が同じ頂点の、代表の番号。切り離す線の両側の頂点は、はじめの形では重なっているが、別の頂点とみなす */
+function welded(m) {
+  const first = new Map();
+  return Int32Array.from({ length: m.head.v }, (_, v) => { const key = m.position.map((p) => p.subarray(4 * v, 4 * v + 3).join()).join(' '), i = first.get(key) ?? v; first.set(key, i); return i; });
+}
+
 /** 辺の両側の三角形、開いた縁に触れる三角形、形が閉じているかを調べる */
 function survey(m) {
-  const n = m.head.v, twin = twins(m.position[0], n), idx = Uint32Array.from(m.index, (v) => twin[v]), T = idx.length / 3, sides = new Map();
+  const n = m.head.v, twin = welded(m), idx = Uint32Array.from(m.index, (v) => twin[v]), T = idx.length / 3, sides = new Map();
   for (let t = 0; t < T; t++) for (let k = 0; k < 3; k++) {
     const a = idx[3 * t + k], b = idx[3 * t + ((k + 1) % 3)]; if (a === b) continue;
     const key = Math.min(a, b) * n + Math.max(a, b); if (sides.has(key)) sides.get(key).push(t); else sides.set(key, [t]);
@@ -45,14 +53,20 @@ function corners({ idx, edges }, Q, Z, { W, H, density }) {
   return found;
 }
 
+/** 術式 id の状態 state を、画面 screen で調べる視点 */
+function viewsOf(id, state, { W, H }) {
+  const { steps, moves, intro } = PROCEDURES.find((p) => p.id === id), course = new Path([intro.pose, ...steps.map((s) => (H > W ? s.tall : undefined) ?? s.pose)]);
+  const at = [...steps.flatMap((s, k) => (s.state === state ? k : [])), ...moves.flatMap((m, k) => (m.keys ?? []).flatMap((q) => (q.state === state ? k + q.s : [])))], own = at.map((u) => { const { eye, view } = sightline(course.pose(u + 1)); return { name: `位置 ${u.toFixed(2)}`, eye: eye.toArray(), dir: view.toArray() }; });
+  return [...(steps.some((s) => s.state === state) ? VIEWS[id].map((v, i) => ({ ...v, name: `視点 ${i}` })) : []), ...own];
+}
+
 for (const f of fs.readdirSync(path.join(ROOT, 'packs'))) {
   const file = JSON.parse(fs.readFileSync(path.join(ROOT, 'packs', f), 'utf8')); if (only.length && !only.includes(file.id)) continue;
   const all = (await unpack(file)).filter((m) => !m.head.deep).map(survey), back = new Map(), cross = { most: 0, where: '' }, corner = { count: 0, most: 0, where: '' };
   for (const [si, state] of file.states.entries()) {
     const here = all.filter(({ m }) => m.head.of[si] >= 0), items = here.map(({ m, idx }) => { const p = m.position[m.head.of[si]]; return { idx, P: Float32Array.from({ length: 3 * m.head.v }, (_, i) => p[4 * Math.floor(i / 3) + (i % 3)] * file.step) }; });
-    for (const [vi, view] of VIEWS[file.id].entries()) for (const screen of SCREENS) {
-      if (state === 'rest' && vi) continue;      // 臓器をよける前の状態では、最初の視野のほかは、視点が大網や腸の中に入る
-      const { W, H } = screen, { at, Z, of, tri } = raster(items, view, screen), where = `${state}、視点 ${vi}、${screen.name}`, sides = here.map(() => [0, 0]); let border = 0;
+    for (const screen of SCREENS) for (const view of viewsOf(file.id, state, screen)) {
+      const { W, H } = screen, { at, Z, of, tri } = raster(items, view, screen), where = `${state}、${view.name}、${screen.name}`, sides = here.map(() => [0, 0]); let border = 0;
       for (let k = 0; k < of.length; k++) {
         if (of[k] < 0) continue; const s = here[of[k]];
         if (s.closed) sides[of[k]][+(turn(at[of[k]], s.idx, tri[k]) > 0)]++;

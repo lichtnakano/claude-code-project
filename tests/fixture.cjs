@@ -55,4 +55,7 @@ const test = base.extend({
 /** 2 枚の画像の、画素の値の差の平均（0〜255） */
 const apart = (a, b) => a.pixels.reduce((s, v, i) => s + Math.abs(v - b.pixels[i]), 0) / a.pixels.length;
 
-module.exports = { test, expect, PROCEDURES, apart };
+/** 遷移まで作り終えた術式。ほかの術式の遷移は、測った値を表示するだけにする */
+const MOVED = ['chole', 'appe'];
+
+module.exports = { test, expect, PROCEDURES, MOVED, apart };

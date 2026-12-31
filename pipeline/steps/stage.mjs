@@ -17,6 +17,8 @@ export class Stage {
   partOf(m, i) { return this.base.parts[m.part[i] - 1] ?? ''; }
   /** 状態 states で、構造 id を消す */
   drop(id, ...states) { for (const s of states) { const k = this.base.states.indexOf(s); for (const m of this.base.meshes) if (m.id === id) m.of[k] = -1; } return this; }
+  /** 構造 id の面の、状態ごとの形を決める。of は { 状態: 形の番号 }。負の番号は、最後の形から数える */
+  wear(id, of) { for (const m of this.base.meshes) if (m.id === id) for (const [s, k] of Object.entries(of)) m.of[this.base.states.indexOf(s)] = k < 0 ? m.out.position.length + k : k; return this; }
   /** 構造を加える。of は { 状態: 形の番号 } */
   put(id, mesh, of, extra = {}) { this.base.meshes.push({ id, of: this.base.states.map((s) => of[s] ?? -1), ...(mesh.uv ? {} : { plain: 1 }), ...(mesh.blend ? { blend: 1 } : {}), ...extra, out: tighten(mesh) }); return this; }
   /** 構造 id の面を、形をすべて持ったまま edit で編集する。edit が null を返した面は、そのまま残す */
@@ -68,17 +70,14 @@ export function reroute(m, start, from, way) {
 }
 
 /** 平面で切る。中心線から離れた所を巻き込まないように、始点からの距離が s ± 1.2 cm の外にある頂点は、近い側か遠い側かだけで分ける */
-const across = (m, line, geo, s) => { const { o, d } = along(line, s), k = dot(o, d); return Array.from({ length: size(m) }, (_, i) => (geo[i] === Infinity ? 9 : Math.abs(geo[i] - s) > 1.2 ? Math.sign(geo[i] - s) : dot(at(m.P[0], i), d) - k)); };
+export const across = (m, line, geo, s) => { const { o, d } = along(line, s), k = dot(o, d); return Array.from({ length: size(m) }, (_, i) => (geo[i] === Infinity ? 9 : Math.abs(geo[i] - s) > 1.2 ? Math.sign(geo[i] - s) : dot(at(m.P[0], i), d) - k)); };
 
 /** 管を、中心線の上の位置（cm）の列 list の所でくびれさせる。share は、残す太さの割合 */
 export function pinch(m, line, list, share = 0.55, wide = 0.13) { const marks = list.map((s) => along(line, s)); return pose(m, 0, (p) => { let o = p; for (const { o: c, d } of marks) { const v = sub(o, c), a = dot(v, d); if (Math.abs(a) > 3 * wide || len(v) > 1.2) continue; const w = 1 - (1 - share) * Math.exp(-((a / wide) ** 2)); o = add(add(c, d, a), sub(v, d.map((x) => x * a)), w); } return o; }); }
 
-/** 切り口の近く（値 tag が 0 から wide まで）を、凝固した色にする */
-export const sear = (m, wide = 0.16) => pose(m, 0, undefined, (c, _, i) => mix(c, mix(COLOR.char, COLOR.pale, ease(0.05, wide, m.tag[i])), 0.75 * (1 - ease(0.4 * wide, wide, m.tag[i]))));
-
-/** 閉じた金属クリップ。o：管の中心、d：管の向き、p：挟む向き（手前）、long：脚の長さ、gap：脚の間隔の半分 */
-export function clipShape(o, d, p, { long = 0.75, gap = 0.055, r = 0.05, color = COLOR.steel } = {}) {
-  const q = unit(cross(d, p)), y = unit(cross(q, d)), pt = (a, b) => add(add(o, q, a), y, b), arc = Array.from({ length: 5 }, (_, i) => { const a = (Math.PI * (i + 1)) / 6; return pt(-long / 2 - Math.sin(a) * gap * 1.4, gap * Math.cos(a)); });
+/** 閉じた金属クリップ。o：管の中心、d：管の向き、p：挟む向き（手前）、long：脚の長さ、gap：脚の間隔の半分、along：脚の向き（クリップアプライヤーの軸。省けば、管に垂直な向き） */
+export function clipShape(o, d, p, { long = 0.75, gap = 0.055, r = 0.045, color = COLOR.steel, along: way } = {}) {
+  const q = way ?? unit(cross(d, p)), y = way ? p : unit(cross(q, d)), pt = (a, b) => add(add(o, q, a), y, b), arc = Array.from({ length: 5 }, (_, i) => { const a = (Math.PI * (i + 1)) / 6; return pt(-long / 2 - Math.sin(a) * gap * 1.4, gap * Math.cos(a)); });
   const m = tube([pt(long / 2, gap * 0.9), pt(long / 6, gap), pt(-long / 6, gap), pt(-long / 2, gap), ...arc, pt(-long / 2, -gap), pt(-long / 6, -gap), pt(long / 6, -gap), pt(long / 2, -gap * 0.9)], r, color, { sides: 6 }); m.uv = null; return m;
 }
 
@@ -150,4 +149,4 @@ export function running(way, { step = 0.8, reach = 0.27, high = 0.21, thick = 0.
 export function tackShape(o, n, d, { r = 0.17, thick = 0.035, color = COLOR.steel } = {}) {
   const w = unit(cross(n, d)), ring = Array.from({ length: 22 }, (_, i) => { const a = (Math.PI * 2 * i) / 15; return add(add(add(o, d, r * Math.cos(a)), w, r * Math.sin(a)), n, 0.05 - 0.004 * i); }), m = merge(tube(ring, thick, color, { sides: 6 }), tube([add(add(o, d, -r), n, 0.055), add(add(o, d, r), n, 0.055)], thick, color, { sides: 6 })); m.uv = null; return m;
 }
-export { add, at, blank, cap, clip, cross, dot, ease, len, merge, mix, orient, paint, pose, score, size, smooth, spin, sub, tube, unit, vertex } from './mesh.mjs';
+export { add, at, blank, cap, clip, cross, dot, ease, extend, hem, len, merge, mix, orient, paint, pose, score, size, smooth, spin, sub, tube, unit, vertex } from './mesh.mjs';

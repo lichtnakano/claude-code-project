@@ -72,7 +72,7 @@ export class Engine {
   private epoch = 0;
   private procedure: Procedure | null = null;
   /** 手順の位置と、規定の視野の経路（1 つ目は、始めに映すトロッカー）。gaze は視野の位置で、動きを減らす設定のときだけ、clock より遅れて進む */
-  private clock = new Clock(() => 1, 0);
+  private clock = new Clock(() => 1, 0, [0, 0]);
   private gaze = this.clock;
   private path = new Path([{ yaw: 180, pitch: 30, depth: 8, spin: 0 }]);
   /** フリーモードでの見せ方。was から now へ、share の割合まで進んだ所 */
@@ -178,9 +178,9 @@ export class Engine {
   private place({ step, look, intro = false }: Opening): void {
     const { steps } = this.procedure!, first = intro && step === 0 && !look;
     this.free = look ? { was: look, now: look, share: 1 } : null;
-    const time = (k: number): number => this.flow?.time(k) ?? 1, from = first ? -1 : Math.min(step, steps.length - 1);
-    this.clock = new Clock(time, from);
-    this.gaze = matchMedia('(prefers-reduced-motion: reduce)').matches ? new Clock((k) => SLOWER * time(k), from) : this.clock;
+    const time = (k: number): number => this.flow?.time(k) ?? 1, last = steps.length - 1, from = first ? -1 : Math.min(step, last);
+    this.clock = new Clock(time, from, [-1, last]);
+    this.gaze = matchMedia('(prefers-reduced-motion: reduce)').matches ? new Clock((k) => SLOWER * time(k), from, [-1, last]) : this.clock;
     this.hold = first ? HOLD : 0;
     this.beat = null;
     this.route();

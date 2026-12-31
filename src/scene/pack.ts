@@ -117,12 +117,16 @@ function reach(m: DecodedMesh, marked: (v: number) => boolean): Float32Array {
 
 /**
  * 展開図の切れ目（と面の縁）までの距離を、法線の空いている 4 番目に入れる（1 刻み 0.05 cm）。切れ目の近くで模様を薄くし、左右の食い違いを見せない。
- * 頂点を囲む三角形が閉じていれば、向かいの辺の番号の差を足すと 0 になる。0 でない頂点が縁に当たる
+ * 頂点を囲む三角形が閉じていれば、向かいの辺の番号の差を足すと 0 になる。0 でない頂点が縁に当たる。
+ * 切り離す線は、位置も展開図の座標も同じ頂点の組として、はじめから面に刻んである。同じ構造の面 list をまとめて数え、この線を縁とみなさない
  */
-function markEdges(m: DecodedMesh): void {
-  const I = m.index, turn = new Int32Array(m.head.v);
-  for (let i = 0; i < I.length; i += 3) { const a = I[i]!, b = I[i + 1]!, c = I[i + 2]!; turn[a]! += b - c; turn[b]! += c - a; turn[c]! += a - b; }
-  reach(m, (v) => turn[v] !== 0).forEach((d, v) => { m.normal[4 * v + 3] = Math.round(Math.min(127, d / 0.05)); });
+function markEdges(list: readonly DecodedMesh[]): void {
+  const first = new Map<string, number>(), turn: number[] = [], own = list.map(({ head: { v: n }, position, uv, index: I }) => {
+    const p = position[0]!, name = Int32Array.from({ length: n }, (_, v) => { const key = `${p[4 * v]!},${p[4 * v + 1]!},${p[4 * v + 2]!},${uv[2 * v]!},${uv[2 * v + 1]!}`; let k = first.get(key); if (k === undefined) { k = first.size; first.set(key, k); turn.push(0); } return k; });
+    for (let i = 0; i < I.length; i += 3) { const a = name[I[i]!]!, b = name[I[i + 1]!]!, c = name[I[i + 2]!]!; turn[a]! += b - c; turn[b]! += c - a; turn[c]! += a - b; }
+    return name;
+  });
+  list.forEach((m, k) => { reach(m, (v) => turn[own[k]![v]!] !== 0).forEach((d, v) => { m.normal[4 * v + 3] = Math.round(Math.min(127, d / 0.05)); }); });
 }
 
 /** テクスチャの違う部分どうしの境目までの距離を、位置の空いている 4 番目に入れる（1 刻み 0.001 cm）。境目へ向けて、色をまわりの腹膜に合わせる */
@@ -178,14 +182,16 @@ export async function loadModel(renderer: WebGLRenderer, id: ProcedureId, size: 
   const root = new Group(), masks = new Map<string, RawShaderMaterial>(), materials: RawShaderMaterial[] = [];
   const names = [...new Set([...file.meshes.filter((m) => !m.parts).map((m) => m.id), ...file.parts])] as StructureId[], uPass = { value: 0 };
   // 骨盤の面のうち筋や子宮などの部分も、閉じた面と開いた面で基準をそろえ、状態を切り替えても色が変わらないようにする
-  const levels = new Map<SurfaceKind, number>(), levelOf = (m: DecodedMesh, { kind, start, count }: Section): number => {
+  const levels = new Map<string, number>(), largest = (id: string): [Uint8Array, ArrayLike<number>, number, number] => { const { color, index } = meshes.filter((q) => q.head.id === id).reduce((a, b) => (b.index.length > a.index.length ? b : a)); return [color[0]!, index, 0, index.length]; }, levelOf = (m: DecodedMesh, { kind, start, count }: Section): number => {
     const { tissue } = STRUCTURES[m.head.id as StructureId], shared = kind === tissue ? LEVELS.find(([, ids]) => ids.includes(m.head.id as StructureId))?.[0] : undefined;
-    const level = shared ?? (m.part && levels.get(kind)) ?? brightnessOf(m.color[0]!, m.index, start, count);
-    if (m.part) levels.set(kind, level);
+    // 同じ構造をいくつかの面に分けたときも、切る線の両側で明るさが変わらないように、いちばん大きい面の基準を使う
+    const key = m.part ? kind : m.head.id, level = shared ?? levels.get(key) ?? (m.part ? brightnessOf(m.color[0]!, m.index, start, count) : brightnessOf(...largest(key)));
+    levels.set(key, level);
     return level;
   };
   const maskOf = (o: Build, glass: boolean): RawShaderMaterial => { const k = `${o.lift} ${o.wall} ${o.marked} ${glass}`; let m = o.held ? undefined : masks.get(k); if (!m) { m = depthMaterial(o, light, glass); if (!o.held) masks.set(k, m); materials.push(m); } return m; };
   root.scale.setScalar(file.step);
+  for (const id of new Set(file.meshes.map((m) => m.id))) markEdges(meshes.filter((m) => m.head.id === id));
   const parts = meshes.map((m) => build(m, { step: file.step, parts: file.parts, names, tissues, light, held, maskOf, levelOf, uPass, materials }));
   for (const p of parts) root.add(p.group);
   root.updateMatrixWorld(true);
@@ -217,13 +223,13 @@ export async function loadModel(renderer: WebGLRenderer, id: ProcedureId, size: 
       light.uMix.value = t;
       light.uShow.value = s;
       for (const p of parts) {
-        // 前の場面にある構造だけを描き、次の場面にもあれば、その形へ動かす。網目の違う面への入れ替えは、形のそろう場面の区切りで行う
+        // 前の場面にある構造だけを描き、次の場面にもあれば、その形へ動かす。網目の違う面への入れ替えは、形のそろう場面の区切りで行う。作図の線と範囲は、動きの始めに消し、終わりに出す
         const i = p.of[a]!, j = p.of[b]! < 0 ? i : p.of[b]!, was = p.before, will = p.after;
         p.now = i;
         p.solid = 0;
         p.group.visible = i >= 0 && ((was !== null && s < 1) || (will !== null && s > 0));
         if (!p.group.visible) continue;
-        const base = was && will ? mix(was.alpha, will.alpha, s) : (was ?? will)!.alpha, there = was && will ? 1 : will ? Math.min(1, 2 * s) : Math.min(1, 2 - 2 * s), veil = p.mark !== null && (veilOf(p, look).clear || veilOf(p, next).clear);
+        const base = was && will ? mix(was.alpha, will.alpha, s) : (was ?? will)!.alpha, there = was && will ? 1 : p.kind === 'line' || p.kind === 'zone' ? Math.max(0, will ? 4 * s - 3 : 1 - 4 * s) : Math.min(1, will ? 2 * s : 2 - 2 * s), veil = p.mark !== null && (veilOf(p, look).clear || veilOf(p, next).clear);
         p.solid = base * there;
         p.tone.uAlpha.value = p.solid;
         p.tone.uGlow.value = was && will ? mix(was.glow, will.glow, s) : (was ?? will)!.glow;
@@ -351,7 +357,6 @@ function build(m: DecodedMesh, { step, parts, names, tissues, light, held: grasp
   const id = m.head.id as StructureId, info: StructureInfo = STRUCTURES[id], kind = info.tissue, lift = info.lift ?? (kind === 'zone' ? 0.1 : 0), marked = m.part !== null;
   const held = grasped.has(id) ? { value: new Array<number>(GRIPS).fill(0) } : null, plan: Build = { lift, wall: PIERCED.includes(id), marked, held };
   const sections = divide(m, parts, kind);
-  markEdges(m);
   if (sections.length > 1) markBorders(m, sections);
   const geometry = new BufferGeometry(), shapes = m.position.map((p, i): Shape => ({ position: new BufferAttribute(p, 4), color: new BufferAttribute(m.color[i]!, 4, true) })), base = shapes[0]!;
   base.normal = new BufferAttribute(m.normal, 4, true);

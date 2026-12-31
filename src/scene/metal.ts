@@ -57,7 +57,7 @@ export const shadeMaterial = (joint: Joint): RawShaderMaterial => new RawShaderM
   fragmentShader: `precision highp float; in float vLong; out vec4 oColor; uniform float uCut; void main() { if (vLong > uCut) discard; oColor = vec4(0.0, 0.0, 0.0, 1.0); }`,
 });
 
-/** 透明な筒。奥の面、手前の面の順に、縁ほど濃く重ねる */
+/** 透明な筒。奥の面、手前の面の順に、縁ほど濃く重ねる。内腔の奥の弁（vTint.a が 1）だけは、不透明に描く */
 export const sleeveMaterial = (light: Light, front: boolean): RawShaderMaterial => new RawShaderMaterial({
   name: 'sleeve', glslVersion: GLSL3, side: front ? FrontSide : BackSide, transparent: true, depthWrite: false, uniforms: { uEnergy: light.uEnergy },
   vertexShader: `precision highp float; in vec3 position, normal; in vec4 tint; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; out vec3 vWorld, vNormal, vEye; out float vLong; out vec4 vTint;
@@ -69,7 +69,7 @@ void main() {
   float n = max(dot(N, V), 1e-3), a = 0.045, k = n * n * (a * a - 1.0) + 1.0, rim = pow(1.0 - n, 2.2);
   ${LIGHT}
   float spec = min(a * a / (4.0 * k * k), 40.0) * 0.045;
-  vec3 x = (vTint.rgb * (0.10 + 0.55 * rim) + spec) * fall, shown = 1.14 * x / (1.0 + x);
-  oColor = vec4(shown, clamp(0.10 + 0.62 * rim + spec * 3.0, 0.0, 0.92));
+  bool shut = vTint.a > 0.5; vec3 x = (shut ? vTint.rgb * (0.3 + 0.7 * n) : vTint.rgb * (0.10 + 0.55 * rim) + spec) * fall, shown = 1.14 * x / (1.0 + x);
+  oColor = vec4(shown, shut ? 1.0 : clamp(0.10 + 0.62 * rim + spec * 3.0, 0.0, 0.92));
 }`,
 });

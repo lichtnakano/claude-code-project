@@ -30,9 +30,9 @@ export const chole: Procedure = {
       labels: ['rouviereSulcus', 'segment4Base', 'safetyLine', 'gallbladder', 'hepatoduodenalLig'], sources: ['10.1002/jhbp.517', '10.4240/wjgs.v11.i2.62', '10.1002/ca.23605'],
     },
     {
-      id: 'serosa', title: 'Calot三角の漿膜切開', state: 'lift', show: ['incisionLine', 'safetyLine'], focus: ['incisionLine'],
+      id: 'serosa', title: 'Calot三角の漿膜切開', state: 'taut', show: ['incisionLine', 'safetyLine'], focus: ['incisionLine'],
       pose: { yaw: -15.3, pitch: 19.7, depth: 8.6, spin: -20 },
-      tools: [{ port: 'AAL', tool: 'grasper', keep: true, grip: 0.45, open: 9, roll: 60 }, { port: 'MCL', tool: 'grasper', keep: true, grip: 0.35, open: 9, roll: 20 }, { port: 'EPI', tool: 'hook', at: [-4.2, 5.4, -10.6], roll: 90 }],
+      tools: [{ port: 'AAL', tool: 'grasper', keep: true, grip: 0.45, open: 9, roll: 60 }, { port: 'MCL', tool: 'grasper', keep: true, grip: 0.35, open: 9, roll: 20 }, { port: 'EPI', tool: 'hook', at: [-4.85, 5.55, -10], roll: 90 }],
       labels: ['incisionLine', 'calotTriangle', 'safetyLine', 'gallbladder'], sources: ['10.1002/jhbp.517', '10.4240/wjgs.v11.i2.62', '10.1002/jhbp.382'],
     },
     {
@@ -44,19 +44,19 @@ export const chole: Procedure = {
     {
       id: 'artery', title: '胆嚢動脈のクリップ・切離', state: 'artery', focus: ['cysticArtery', 'clip'],
       pose: { yaw: -16.6, pitch: 26.1, depth: 10.3, spin: 6 },
-      tools: [{ port: 'AAL', tool: 'grasper', keep: true, grip: 0.45, open: 9, roll: 60 }, { port: 'MCL', tool: 'grasper', keep: true, grip: 0.35, open: 9, roll: 20 }, { port: 'EPI', tool: 'scissors', at: [-3.3, 4.7, -11.9], open: 24, roll: 90 }],
+      tools: [{ port: 'AAL', tool: 'grasper', keep: true, grip: 0.45, open: 9, roll: 60 }, { port: 'MCL', tool: 'grasper', keep: true, grip: 0.35, open: 9, roll: 20 }, { port: 'EPI', tool: 'scissors', at: [-3.43, 4.22, -11.74], open: 24, roll: 154 }],
       labels: ['cysticArtery', 'clip', 'cysticDuct', 'gallbladder'], sources: ['10.1016/j.sopen.2022.08.003', '10.1007/s00276-015-1600-y'],
     },
     {
-      id: 'duct', title: '胆嚢管のクリップ・切離', state: 'duct', focus: ['cysticDuct', 'clip'], ghost: ['hepatoduodenalLigCut'], show: ['commonBileDuct', 'commonHepaticDuct', 'properHepaticArtery'],
+      id: 'duct', title: '胆嚢管のクリップ・切離', state: 'duct', focus: ['cysticDuct', 'clip'], ghost: ['hepatoduodenalLig'], show: ['commonBileDuct', 'commonHepaticDuct', 'properHepaticArtery'],
       pose: { yaw: -16.6, pitch: 26.1, depth: 10.3, spin: 6 },
-      tools: [{ port: 'AAL', tool: 'grasper', keep: true, grip: 0.45, open: 9, roll: 60 }, { port: 'MCL', tool: 'grasper', keep: true, grip: 0.35, open: 9, roll: 20 }, { port: 'EPI', tool: 'scissors', at: [-3.1, 4.4, -10.9], open: 24, roll: 90 }],
+      tools: [{ port: 'AAL', tool: 'grasper', keep: true, grip: 0.45, open: 9, roll: 60 }, { port: 'MCL', tool: 'grasper', keep: true, grip: 0.35, open: 9, roll: 20 }, { port: 'EPI', tool: 'scissors', at: [-3.06, 3.9, -10.91], open: 24, roll: 134 }],
       labels: ['cysticDuct', 'clip', 'commonBileDuct', 'commonHepaticDuct', 'gallbladder'], sources: ['10.1016/j.sopen.2022.08.003', '10.1002/jhbp.517'],
     },
     {
       id: 'bed', title: '胆嚢床からの剥離', state: 'bed', focus: ['gallbladderBed'],
-      pose: { yaw: -30.3, pitch: 35, depth: 8.1, spin: 140 },
-      tools: [{ port: 'AAL', tool: 'grasper', keep: true, grip: 0.45, open: 9, roll: 60 }, { port: 'MCL', tool: 'grasper', on: 'gallbladder', at: [-5.1, 8.7, -10.1], grip: 0.35, open: 9, roll: 20 }, { port: 'EPI', tool: 'hook', at: [-4.7, 5.9, -11.8], roll: 90 }],
+      pose: { yaw: -36, pitch: 37.5, depth: 6.9, spin: 157 }, tall: { yaw: -30.3, pitch: 35, depth: 8.1, spin: 140 },
+      tools: [{ port: 'AAL', tool: 'grasper', keep: true, grip: 0.45, open: 9, roll: 60 }, { port: 'MCL', tool: 'grasper', keep: true, grip: 0.35, open: 9, roll: 20 }, { port: 'EPI', tool: 'hook', at: [-4.7, 5.9, -11.8], roll: 90 }],
       labels: ['gallbladderBed', 'gallbladder', 'liver', 'clip'], sources: ['10.1002/jhbp.382', '10.1002/jhbp.517'],
     },
     {
@@ -66,5 +66,46 @@ export const chole: Procedure = {
       labels: ['gallbladderBed', 'clip', 'cysticArtery', 'cysticDuct', 'liver'], sources: ['10.1002/jhbp.517', '10.1016/j.sopen.2022.08.003'],
     },
   ],
-  moves: [{ time: 1.1 }, { time: 1.1 }, { time: 0.9 }, { time: 1.2 }, { time: 2.4 }, { time: 2.4 }, { time: 1.5 }, { time: 1.5 }],
+  moves: [
+    // 底部をつかんで頭側・腹側へ挙上し、肝の下面と頸部を出す
+    { time: 1.1 },
+    // 右季肋部の鉗子で頸部をつかむ
+    { time: 1.1 },
+    // 頸部を外側・尾側へ引いて Calot 三角を広げ、フックを漿膜に当てる
+    { time: 0.9 },
+    // フックで頸部の漿膜を切り、メリーランド鉗子で脂肪を内側へ寄せて、胆嚢管と胆嚢動脈を出す
+    { time: 1.5, keys: [
+      { s: 0.34, state: 'slit', from: 0.1, tools: [{ port: 'EPI', tool: 'hook', at: [-4.6, 5.65, -10.7], roll: 90, via: [[-4.75, 5.58, -10.35]] }] },
+      { s: 0.74, tools: [{ port: 'EPI', tool: 'maryland', at: [-3.4, 4.7, -11.6], open: 2, roll: 90 }] },
+    ] },
+    // 胆嚢動脈にクリップを 3 本かけ、2 本目と 3 本目の間を切る
+    { time: 2.4, keys: [
+      { s: 0.24, state: 'node', tools: [{ port: 'EPI', tool: 'clipper', at: [-2.95, 3.92, -12.02], open: 30, roll: 147 }] },
+      { s: 0.3, state: 'artery1', tools: [{ port: 'EPI', tool: 'clipper', at: [-2.95, 3.92, -12.02], open: 1.5, roll: 147 }] },
+      { s: 0.42, state: 'artery2', tools: [{ port: 'EPI', tool: 'clipper', at: [-3.16, 4.09, -11.91], open: 1.5, roll: 154, beats: 1 }] },
+      { s: 0.54, state: 'artery3', tools: [{ port: 'EPI', tool: 'clipper', at: [-3.68, 4.52, -11.62], open: 1.5, roll: 160, beats: 1, spent: true }] },
+      { s: 0.84, tools: [{ port: 'EPI', tool: 'scissors', at: [-3.43, 4.22, -11.74], open: 24, roll: 154 }] },
+      { s: 0.91, tools: [{ port: 'EPI', tool: 'scissors', at: [-3.43, 4.22, -11.74], open: 0, roll: 154 }] },
+    ] },
+    // 胆嚢管も、同じ順にクリップをかけて切る
+    { time: 2.4, keys: [
+      { s: 0.24, tools: [{ port: 'EPI', tool: 'clipper', at: [-2.37, 3.79, -10.88], open: 30, roll: 89 }] },
+      { s: 0.3, state: 'duct1', tools: [{ port: 'EPI', tool: 'clipper', at: [-2.37, 3.79, -10.88], open: 1.5, roll: 89 }] },
+      { s: 0.42, state: 'duct2', tools: [{ port: 'EPI', tool: 'clipper', at: [-2.7, 3.91, -10.97], open: 1.5, roll: 83, beats: 1 }] },
+      { s: 0.54, state: 'duct3', tools: [{ port: 'EPI', tool: 'clipper', at: [-3.45, 4.11, -10.76], open: 1.5, roll: 128, beats: 1, spent: true }] },
+      { s: 0.84, tools: [{ port: 'EPI', tool: 'scissors', at: [-3.06, 3.9, -10.91], open: 24, roll: 134 }] },
+      { s: 0.91, tools: [{ port: 'EPI', tool: 'scissors', at: [-3.06, 3.9, -10.91], open: 0, roll: 134 }] },
+    ] },
+    // 頸部を頭側へ返しながら、フックで胆嚢を胆嚢床から剥がす
+    { time: 1.5, keys: [
+      { s: 0.3, tools: [{ port: 'EPI', tool: 'hook', at: [-4.6, 5.4, -11.3], roll: 90 }] },
+      { s: 0.55, state: 'peel', tools: [{ port: 'EPI', tool: 'hook', at: [-5, 5.5, -11.4], roll: 90 }] },
+      { s: 0.78, state: 'fold', tools: [{ port: 'EPI', tool: 'hook', at: [-4.9, 5.7, -11.6], roll: 90 }] },
+    ] },
+    // 胆嚢を術野の外へ運んでトロッカーから引き出し、胆嚢床と断端を洗う
+    { time: 1.5, keys: [
+      { s: 0.45, state: 'away', out: ['EPI'], tools: [{ port: 'MCL', tool: 'grasper', at: [-7, 8.6, -8.8], roll: 20 }] },
+      { s: 0.68, state: 'done' },
+    ] },
+  ],
 };

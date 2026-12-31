@@ -34,6 +34,7 @@ for (const p of PROCEDURES) {
       expect.soft([...boxes.filter(([, r]) => !within(r, at.bar)), ...at.labels.filter(([, r]) => !within(r, at.view))].map(([n]) => n), `${name}：枠の外`).toEqual([]);
       expect.soft(at.keys.filter(([, r]) => r[3] - r[1] < 43.5 || r[2] - r[0] < 43.5).map(([n]) => n), `${name}：44 px より小さいボタン`).toEqual([]);
       expect.soft(at.labels.length, `${name}：名札の数`).toBeGreaterThanOrEqual(Math.min(3, s.labels.length));
+      expect.soft(s.focus.filter((id) => s.labels.includes(id) && !at.labels.some(([l]) => l === id)), `${name}：強調した構造の名札が出ない`).toEqual([]);
       expect.soft(lit, `${name}：写っている割合`).toBeGreaterThan(0.9);
       expect.soft(mean, `${name}：明るさ`).toBeGreaterThan(45);
       expect.soft(mean, `${name}：明るさ`).toBeLessThan(190);

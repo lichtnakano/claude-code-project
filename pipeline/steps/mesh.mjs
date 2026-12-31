@@ -86,6 +86,13 @@ export function pose(m, shape, f = (p) => p, g = (c) => c) {
   return { ...m, idx: m.idx.slice(), P: [P], N, C: [C] };
 }
 
+/** 頂点を写像の列 maps で動かした形を、順に加える。もとにするのは形 from で、省けば、ひとつ前の形。色は、[位置の写像, 色の写像] と書いたときだけ変える */
+export function extend(m, maps, from) {
+  const n = size(m), P = m.P.slice(), C = m.C.slice();
+  for (const q of maps) { const [f, g] = typeof q === 'function' ? [q] : q, k = from ?? P.length - 1, o = [], c = []; for (let i = 0; i < n; i++) { const p = at(P[k], i), a = at(C[k], i); o.push(...f(p, i)); c.push(...(g ? g(a, p, i) : a)); } P.push(o); C.push(c); }
+  return { ...m, P, C };
+}
+
 /** 折れ線に沿った管。r は太さ（数、または 0〜1 の位置の関数）、turn は断面の扁平（縦の倍率） */
 export function tube(path, r, color, { sides = 8, closed = false } = {}) {
   const m = blank(), n = path.length, radius = typeof r === 'function' ? r : () => r, dir = path.map((p, i) => unit(sub(path[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], path[closed ? (i + n - 1) % n : Math.max(0, i - 1)]))); let u = unit(cross(dir[0], Math.abs(dir[0][1]) < 0.8 ? [0, 1, 0] : [1, 0, 0])), far = 0;
@@ -96,6 +103,21 @@ export function tube(path, r, color, { sides = 8, closed = false } = {}) {
   });
   if (closed) { const first = rows[0]; rows.push(first); } rows.slice(1).forEach((b, i) => { const a = rows[i]; for (let k = 0; k < sides; k++) m.idx.push(a[k], b[k], b[k + 1], a[k], b[k + 1], a[k + 1]); });
   return orient(m);
+}
+/** 開いた縁の粗い所を、縁に沿った曲線の上に頂点を加えて細かくする。点 o（形 shape での位置）から r cm の範囲で、辺を 4 つに分ける */
+export function hem(m, o, r, shape = 0) {
+  let q = m;
+  for (let round = 0; round < 2; round++) {
+    const at0 = (i) => name(at(q.P[shape], i)), open = new Map(), next = new Map(), prev = new Map(), I = q.idx;
+    for (let i = 0; i < I.length; i++) { const a = I[i], b = I[i % 3 === 2 ? i - 2 : i + 1], k = [at0(a), at0(b)]; if (k[0] !== k[1]) { const e = k.sort().join(' '); open.set(e, open.has(e) ? null : [a, b, i]); } }
+    const rim = [...open.values()].filter(Boolean); for (const [a, b] of rim) { next.set(at0(a), b); prev.set(at0(b), a); }
+    q = { ...q, idx: I.slice(), P: q.P.map((p) => p.slice()), C: q.C.map((c) => c.slice()), N: q.N.slice(), part: q.part?.slice(), blend: q.blend?.slice(), tag: q.tag?.slice(), uv: q.uv?.slice() }; const done = new Set();
+    for (const [a, b, i] of rim) {
+      const w = prev.get(at0(a)), z = next.get(at0(b)), t = i - (i % 3); if (w === undefined || z === undefined || done.has(t) || [a, b].some((v) => len(sub(at(q.P[shape], v), o)) > r)) continue; done.add(t);
+      const half = between(q, a, b, 0.5), v = vertex(q, { ...half, p: q.P.map((P, k) => half.p[k].map((x, c) => (9 * x) / 8 - (P[3 * w + c] + P[3 * z + c]) / 16)) }), c = I[t + ((i + 2) % 3)]; q.idx[t] = a; q.idx[t + 1] = v; q.idx[t + 2] = c; q.idx.push(v, b, c);
+    }
+  }
+  return q;
 }
 /** 折れ線をなめらかにする（両端は動かさない） */
 export function smooth(path, rounds = 4, closed = false) { let q = path; const n = q.length; for (let k = 0; k < rounds; k++) q = q.map((p, i) => (!closed && (i === 0 || i === n - 1) ? p : mix(p, mix(q[(i + n - 1) % n], q[(i + 1) % n], 0.5), 0.5))); return q; }

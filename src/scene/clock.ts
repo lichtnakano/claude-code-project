@@ -2,6 +2,8 @@
 
 /** 逆向きに押されたときに、止まるまでの時間の上限（秒） */
 const BRAKE = 0.15;
+/** これより短い時間（秒）で止まることになるときは、次の遷移に入ってから止まる */
+const SUDDEN = 0.06;
 /** 残りが 1 手順より短いときの、時間の下限（秒） */
 const LEAST = 0.35;
 
@@ -14,9 +16,12 @@ export class Clock {
   goal = 0;
   /** 位置 k から k + 1 への標準の時間（秒） */
   private readonly time: (k: number) => number;
+  /** 動ける範囲の両端 */
+  private readonly first: number;
+  private readonly last: number;
   private plan: Plan | null = null;
 
-  constructor(time: (k: number) => number, u: number) { this.time = time; this.u = this.goal = u; }
+  constructor(time: (k: number) => number, u: number, [first, last]: readonly [number, number]) { this.time = time; this.u = this.goal = u; this.first = first; this.last = last; }
 
   get running(): boolean { return this.plan !== null; }
 
@@ -25,9 +30,10 @@ export class Clock {
     const d = goal - this.u;
     this.goal = goal;
     if (this.v * d < 0 && Math.abs(this.v) > 1e-6) {
-      // 逆向きに押されたら、いまいる遷移の中で止まってから折り返す
-      const room = Math.max(0.002, this.v > 0 ? Math.ceil(this.u + 1e-9) - this.u : this.u - Math.floor(this.u - 1e-9));
-      this.plan = { brake: true, t: 0, long: Math.min(BRAKE, (1.9 * room) / Math.abs(this.v)), u: this.u, v: this.v, goal };
+      // 逆向きに押されたら、いまいる遷移の中で止まってから折り返す。区切りがすぐ先にあって急に止まることになるときは、次の遷移に少し入ってから止まる
+      const next = this.v > 0 ? Math.ceil(this.u - 1e-9) : Math.floor(this.u + 1e-9), near = Math.abs(next - this.u), stop = (room: number): number => Math.min(BRAKE, (1.9 * room) / Math.abs(this.v)), long = stop(near < 1e-6 || (stop(near) < SUDDEN && next > this.first && next < this.last) ? near + 1 : near);
+      if (next <= this.first || next >= this.last) if (near < 1e-6) { this.v = 0; this.aim(within); return; }
+      this.plan = { brake: true, t: 0, long, u: this.u, v: this.v, goal };
     } else this.aim(within);
   }
 
@@ -64,7 +70,7 @@ export class Clock {
     }
     // 始点の位置と速度、終点の位置（速度と加速度は 0）を満たす 5 次式
     const d = p.goal - p.u, A = 10 * d - 6 * b, B = -15 * d + 8 * b, C = 6 * d - 3 * b;
-    this.u = p.u + b * s + A * s ** 3 + B * s ** 4 + C * s ** 5;
+    this.u = Math.max(Math.min(p.u, p.goal), Math.min(Math.max(p.u, p.goal), p.u + b * s + A * s ** 3 + B * s ** 4 + C * s ** 5));      // 丸め誤差で行き先を越えないようにする
     this.v = (b + 3 * A * s * s + 4 * B * s ** 3 + 5 * C * s ** 4) / p.long;
     if (s >= 1) this.set(p.goal);
   }

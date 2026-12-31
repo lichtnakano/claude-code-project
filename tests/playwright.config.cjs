@@ -1,10 +1,10 @@
 const { defineConfig } = require('playwright/test');
 
-const phone = { isMobile: true, hasTouch: true }, steps = /steps\.spec\.cjs/, app = /app\.spec\.cjs/, lab = /(rig|scope)\.spec\.cjs/;
+const phone = { isMobile: true, hasTouch: true }, steps = /steps\.spec\.cjs/, app = /app\.spec\.cjs/, lab = /(rig|scope|motion)\.spec\.cjs/;
 
 // 先に npm run build を済ませておく。ソフトウェア描画（SwiftShader）で動かすので、速さは評価しない。
 // 全手順の検査（steps）は 4 つの大きさの画面で、画面の働きの検査（app）はパソコンとスマートフォンの縦の画面で行う。
-// 器具と鏡筒の動きの検査（rig、scope）は、検査のページ（tests/lab/）を開発用のサーバーで開き、描画に使う値を直接調べる
+// 器具、鏡筒、遷移の検査（rig、scope、motion）は、検査のページ（tests/lab/）を開発用のサーバーで開き、描画に使う値を直接調べる
 module.exports = defineConfig({
   testDir: __dirname, outputDir: `${__dirname}/out`, timeout: 150000, workers: 3, fullyParallel: true, reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:4173', launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } },

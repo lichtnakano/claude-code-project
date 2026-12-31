@@ -5,8 +5,8 @@ import type { Hold, Look, PortId, Procedure, StructureId, ToolKind } from '../ty
 import type { Anchor, Model, Moment } from './pack.ts';
 import type { Placing } from './rig.ts';
 
-/** 遷移の始めに、器具が近づいてつかむまでの割合。このあと組織が動く */
-const APPROACH = 0.3;
+/** 遷移の始めに、器具が近づいてつかむまでの割合。このあと組織が動く。組織の動かない遷移では、器具だけがゆっくり動く */
+const APPROACH = 0.3, ALONE = 0.75;
 /** 始めに映すトロッカーから、手順 1 の視野までの時間（秒） */
 const INTRO = 1.9;
 /** 組織へ近づくときと、開閉を繰り返すときの、ジョーの開き（度） */
@@ -20,6 +20,8 @@ const DEGREE = Math.PI / 180, NONE: Look = {};
 const JAWED: ReadonlySet<ToolKind> = new Set(['grasper', 'maryland', 'scissors', 'clipper', 'energy', 'driver']);
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const ease = (a: number, b: number, v: number): number => { const t = b > a ? Math.max(0, Math.min(1, (v - a) / (b - a))) : v < a ? 0 : 1; return t * t * (3 - 2 * t); };
+/** a から b まで、ゆっくり始まって速くなる 0〜1。器具を抜き差しするときに、視野に入っている先端の側をゆっくり動かす */
+const lead = (a: number, b: number, v: number): number => Math.max(0, Math.min(1, (v - a) / (b - a))) ** 2;
 
 /** つまんでいる所。height は引き上げる高さ、close はジョーの閉じ具合（0〜1） */
 export interface Grip { port: PortId; at: Vector3; height: number; close: number; ids: readonly StructureId[] }
@@ -54,12 +56,14 @@ export class Flow {
     procedure.steps.forEach((step, k) => {
       const { keys = [], from } = procedure.moves[k - 1] ?? {};
       let { state, tools } = procedure.steps[k - 1] ?? step;
+      const first = (next: string): number => (model.moves(state, next) ? APPROACH : ALONE);
       keys.forEach((key, i) => {
+        const wait = key.from ?? (i ? 0 : first(key.state ?? state));
         state = key.state ?? state;
         tools = [...tools.filter((h) => !key.out?.includes(h.port) && !key.tools?.some((q) => q.port === h.port)).map(carry), ...(key.tools ?? [])];
-        this.add(k - 1 + key.s, state, tools, key.from ?? (i ? 0 : APPROACH));
+        this.add(k - 1 + key.s, state, tools, wait);
       });
-      this.add(k, step.state, step.tools, k ? from ?? (keys.length ? 0 : APPROACH) : 0);
+      this.add(k, step.state, step.tools, k ? from ?? (keys.length ? 0 : first(step.state)) : 0);
     });
     const { cues } = this, moving = cues.slice(1).map((b, i) => model.moves(cues[i]!.state, b.state)), long = cues.slice(1).map((b, i) => (b.at - cues[i]!.at) * (1 - b.from));
     // 続けて動く区間の境目では、前後の区間の速さをそろえ、組織を止めない。手順では必ず止まる
@@ -129,11 +133,11 @@ export class Flow {
       if (q.hold.keep) {      // つまんだまま、組織と一緒に動く
         return (r, t) => { const base = p.base.clone().lerp(q.base, t), height = mix(high(p), high(q), t), tip = tipOf(base, height); return { placing: place(q, tip, mix(roll(p), roll(q), t), mix(open(p), open(q), t) + beat(q, r, from), load(p)), spot: tip, grip: grip(q, base, height, 1) }; };
       }
-      // 放してから、次の所へ動く
+      // 放してから、次の所へ動く。空中の器具は組織と同じ速さで進め、ほかの器具のつかみ直しを組織が待っている間（from が半分より大きいとき）は、その時間を使って動く
       const was = path(p), will = path(q), wide = JAWED.has(q.hold.tool) && high(q) ? Math.max(WIDE, open(q)) : null, free = high(p) ? Math.max(0.12, 0.5 * arrive * (q.hold.on ? 1 : 0.3)) : 0, line = q.hold.via ? new CatmullRomCurve3([tipOf(p.base, high(p)), ...q.hold.via.map((v) => new Vector3(...v)), q.base], false, 'centripetal') : null;
       return (r, t) => {
         const grow = ease(from, from + 0.35 * (1 - from), r), height = high(q) * grow, end = tipOf(will(t), height), left = 1 - ease(0, free, r), start = tipOf(was(t), high(p) * left);
-        const g = q.hold.on ? ease(0.6 * free, arrive, r) : high(p) ? ease(0.6 * free, 1, r) : t, tip = line ? line.getPointAt(g) : swing(port, start, end, g, HOP);
+        const g = q.hold.on ? ease(0.6 * free, arrive, r) : high(p) ? ease(0.6 * free, 1, r) : from > 0.5 ? ease(0, 1, r) : t, tip = line ? line.getPointAt(g) : swing(port, start, end, g, HOP);
         const jaws = wide === null ? mix(open(p), open(q), g) : mix(mix(open(p), wide, ease(0, 0.6 * arrive, r)), open(q), ease(arrive, closed, r));
         return { placing: place(q, tip, mix(roll(p), roll(q), g), jaws + beat(q, r, q.hold.on ? closed : from), load(p)), spot: tip, grip: left > 0 && high(p) ? grip(p, was(t), high(p) * left, left) : grip(q, will(t), height, ease(arrive, closed, r)) };
       };
@@ -144,11 +148,11 @@ export class Flow {
     return (r, t) => {
       const swung = turned ? ease(p ? start + 0.5 * (gone - start) : 0, enter + (p ? 0.4 : 0.55) * (arrive - enter), r) : 1;
       if (p && r < gone) {
-        const left = 1 - ease(0, start, r), k = ease(start, gone, r), tip = q ? swing(port, tipOf(was!(t), high(p) * left), goal, swung, 0) : tipOf(was!(t), high(p) * left), jaws = JAWED.has(p.hold.tool) ? (start ? mix(open(p), 0.7 * WIDE, ease(0, start, r)) : open(p)) * (1 - ease(start, mix(start, gone, 0.45), r)) : open(p) * (1 - ease(start, mix(start, gone, 0.5), r));
+        const left = 1 - ease(0, start, r), k = lead(start, gone, r), tip = q ? swing(port, tipOf(was!(t), high(p) * left), goal, swung, 0) : tipOf(was!(t), high(p) * left), jaws = JAWED.has(p.hold.tool) ? (start ? mix(open(p), 0.7 * WIDE, ease(0, start, r)) : open(p)) * (1 - ease(start, mix(start, gone, 0.45), r)) : open(p) * (1 - ease(start, mix(start, gone, 0.5), r));
         return { placing: place(p, tip, roll(p), jaws, load(p), k), spot: tip, grip: grip(p, was!(t), high(p) * left, left) };
       }
       if (!q || r <= enter) { const spot = swing(port, first, goal, swung, 0); return { placing: null, spot, grip: null }; }
-      const k = 1 - ease(enter, arrive, r), grow = ease(from, from + 0.35 * (1 - from), r), height = high(q) * grow, end = tipOf(will!(t), height), tip = swung < 1 ? swing(port, first, end, swung, 0) : end, wide = JAWED.has(q.hold.tool) && high(q) ? Math.max(WIDE, open(q)) : open(q), out = ease(0.55, 0.05, k);
+      const k = lead(arrive, enter, r), grow = ease(from, from + 0.35 * (1 - from), r), height = high(q) * grow, end = tipOf(will!(t), height), tip = swung < 1 ? swing(port, first, end, swung, 0) : end, wide = JAWED.has(q.hold.tool) && high(q) ? Math.max(WIDE, open(q)) : open(q), out = ease(0.55, 0.05, k);
       return { placing: place(q, tip, roll(q), mix(wide, open(q), ease(arrive, closed, r)) * (r >= arrive ? 1 : 1 - ease(0.05, 0.5, k)) + beat(q, r, closed < 1 ? closed : arrive), r < 1 ? 1 : load(q), k), spot: tip, grip: out > 0 ? grip(q, will!(t), height, ease(arrive, closed, r)) : null };
     };
   }
@@ -164,8 +168,8 @@ export class Flow {
 
 /** 次の場面に書かれていない器具は、そのまま持ち続ける */
 function carry(h: Hold): Hold {
-  const { port, tool, on, roll, open, grip, spent } = h, same = { port, tool, on, with: h.with, roll, open, grip, spent };
-  return (on ? { ...same, keep: true } : { ...same, at: h.at }) as Hold;
+  const { port, tool, on, keep, roll, open, grip, spent } = h, same = { port, tool, on, with: h.with, roll, open, grip, spent };
+  return (on || keep ? { ...same, keep: true } : { ...same, at: h.at });
 }
 
 /** ポートから見た向きと深さで、2 点の間を補間する。hop を書けば、途中で少し引く */

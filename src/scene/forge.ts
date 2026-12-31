@@ -196,7 +196,7 @@ const clipper: Shape = (b) => {
   }
   // クリップ。2 本の脚はジョーと一緒に動き、折り返しの所は、その間をつなぐ
   const legs: { p: Point; hinge: number }[] = [...range(6, (k) => ({ p: [0.03, 0, 0.05 + 0.16 * k] as Point, hinge: 1 })), ...range(7, (k) => { const a = (Math.PI * (k + 1)) / 8; return { p: [0.03 * Math.cos(a), 0, bent + 0.07 * Math.sin(a)] as Point, hinge: Math.cos(a) }; }), ...range(6, (k) => ({ p: [-0.03, 0, 0.85 - 0.16 * k] as Point, hinge: -1 }))];
-  b.tube(legs.map((q) => q.p), () => 0.034, (k) => ({ ...STEEL, hinge: LOAD + legs[k]!.hinge }), 8);
+  b.tube(legs.map((q) => q.p), () => 0.045, (k) => ({ ...STEEL, hinge: LOAD + legs[k]!.hinge }), 8);
   clevis(b, pin, { scale: THICK / SHAFT, slit: 0.2, f: DARK });
   return { pin, r: THICK };
 };
@@ -265,6 +265,8 @@ export const PORTS = 3, FUNNEL = 5, WIDE = 1.4;
 
 /** カニューレの寸法（cm）。外径と内径の半分は、市販品の実測の平均（Limperg 2024）。inside は、腹腔の中へ出る長さ */
 export const CANNULA = { 5: { outer: 0.415, inner: 0.305 }, 12: { outer: 0.765, inner: 0.65 }, inside: 2.6 } as const;
+/** 弁の位置（cm）。腹壁の内面より外に置く */
+const VALVE = 0.4;
 
 /** トロッカーの筒。原点が腹壁の内面、+z が体の外。先は斜めに切り、腹壁を通る所に、抜け止めの浅い溝を並べる */
 export function cannula(size: 5 | 12): BufferGeometry {
@@ -273,5 +275,6 @@ export function cannula(size: 5 | 12): BufferGeometry {
   for (let z = -inside + 2 * slant * outer + 0.25; z < -0.95; z += 0.3) out.push(ring(outer, () => z));
   for (let k = 0; k < 20; k++) { const z = -0.9 + 0.13 * k; out.push(ring(outer, () => z), ring(outer + 0.028, () => z + 0.05), ring(outer, () => z + 0.1)); }
   b.loft(out, f).loft([ring(inner, (a) => end(inner)(a) + 0.02), ring(inner + 0.02, end(inner + 0.02)), ring(outer - 0.03, end(outer - 0.03))], f).loft([ring(inner, () => 1.7), ring(inner, (a) => end(inner)(a) + 0.02)], f);
+  b.lid(ring(inner, () => VALVE), { color: [0.17, 0.17, 0.18], rough: 0.7, metal: 1 });      // 器具を抜いたときに内腔をふさぐ弁。metal の 1 は、透けないことを表す
   return b.build(30);
 }
