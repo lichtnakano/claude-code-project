@@ -63,8 +63,8 @@ function build(proc) {
   for (const s of names) { const [outer, inner] = ['pelvis', 'pelvisOpen'].map((k) => glb.meshes.find((m) => m.extras.id === k && s in m.extras.shape)); if (inner) tuck(inner, outer, views.map((w) => w.eye)); }
   const done = new Set(), eyes = views.map((w) => w.eye); for (const s of names) for (const [from, to] of [['retroperitoneum', 'pelvis'], ['abdominalWall', 'pelvis'], ['abdominalWall', 'retroperitoneum'], ['pelvis', 'retroperitoneum'], ['pelvis', 'abdominalWall'], ['retroperitoneum', 'abdominalWall']]) { const [a, b, opened] = [from, to, 'pelvisOpen'].map((k) => glb.meshes.find((m) => m.extras.id === k && s in m.extras.shape)), key = `${a?.name} ${b?.name}`; if (a && b && !done.has(key)) { done.add(key); graft(a, b, opened, from === 'pelvis' && opened, eyes); } }
   const shape = (id, s) => { const m = glb.meshes.find((q) => q.extras.id === id && s in q.extras.shape), k = m?.extras.shape[s]; return m && { pos: k ? m.targets[k - 1].pos : m.pos, idx: m.idx }; };
-  // 重なった膜の奥のほうを沈める。開いた面が骨盤の腹膜とずれて重なり、刺さり合って見えるのは、S 状結腸の開窓だけである
-  for (const s of names) for (const [id, over] of [...(proc === 'sigm' ? [['pelvisOpen', ['pelvis']]] : []), ['retroperitoneum', ['pelvis', 'pelvisOpen']]]) { const back = shape(id, s), covers = over.map((k) => shape(k, s)).filter(Boolean); if (back && covers.length) submerge(back.pos, back.idx, covers, eyes, 0.1, id === 'pelvisOpen' ? 0.15 : 0.3); }
+  // 重なった膜の奥のほうを沈める
+  for (const s of names) { const back = shape('retroperitoneum', s), covers = ['pelvis', 'pelvisOpen'].map((k) => shape(k, s)).filter(Boolean); if (back && covers.length) submerge(back.pos, back.idx, covers, eyes, 0.1, 0.3); }
   const labels = glb.extras.parts.map((p) => p.id), list = []; for (const m of glb.meshes) {
     const X = m.extras, st = names.map((s) => (s in X.shape ? X.shape[s] : -1)); if (st.every((k) => k < 0)) continue;
     const deep = X.hidden === true || (Array.isArray(X.hidden) && names.every((s) => !(s in X.shape) || X.hidden.includes(s))); if (deep && !conf.deep.includes(X.id)) continue; grade(m, labels);

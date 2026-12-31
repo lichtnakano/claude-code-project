@@ -20,7 +20,7 @@ const DIR = path.join(__dirname, '../dist-single'), files = fs.readdirSync(DIR).
       await page.evaluate((h) => { location.hash = h; }, `${id}-${mode}`);
       await page.waitForFunction(([id, mode]) => document.body.dataset.ready?.startsWith(`${id}-${mode}`), [id, mode], { timeout: 60000 });
       await page.waitForTimeout(400);
-      const png = (await page.locator('#view').screenshot({ style: '#tags, #leads, #back { visibility: hidden !important }' })).toString('base64');
+      const png = (await page.locator('#view').screenshot({ style: '#tags, #leads, #back, #dial { visibility: hidden !important }' })).toString('base64');
       const lit = await page.evaluate(async (s) => { const g = new OffscreenCanvas(90, 60).getContext('2d'); g.drawImage(await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob()), 0, 0, 90, 60); const { data } = g.getImageData(0, 0, 90, 60); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 36) n++; return n / 5400; }, png);
       if (lit < 0.9) wrong.push(`${id} ${mode}：写っている画素が ${(100 * lit).toFixed(0)} %`);
     }
@@ -30,6 +30,6 @@ const DIR = path.join(__dirname, '../dist-single'), files = fs.readdirSync(DIR).
     await context.close();
   }
   await browser.close();
-  console.log(`入っている術式：${new Set(seen).size}／5`);
-  process.exitCode = bad || new Set(seen).size !== 5 ? 1 : 0;
+  console.log(`入っている術式：${new Set(seen).size}／4`);
+  process.exitCode = bad || new Set(seen).size !== 4 ? 1 : 0;
 })().catch((e) => { console.error(e); process.exit(1); });

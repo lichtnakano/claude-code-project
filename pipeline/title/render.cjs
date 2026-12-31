@@ -3,24 +3,20 @@
 const fs = require('node:fs'), path = require('node:path'), stage = require('../compare/stage.cjs');
 
 const OUT = path.join(__dirname, '../../title'), SIDE = 600, SMALL = [264, 200];
-/** 視野と、小さな画像に切り出す範囲の中心（画像の幅と高さに対する割合） */
+/** 場面の手順と、小さな画像に切り出す範囲の中心（画像の幅と高さに対する割合）。視野は、pose がなければその手順の規定視野 */
 const VIEWS = {
-  chole: { state: 'cvs', eye: [-2.3, 10.4, -6.6], at: [-4.1, 5, -11.6], crop: [0.42, 0.42] },
-  appe: { state: 'fan', eye: [-3.6, 9.2, 6.8], at: [-6.2, 2.6, 10.8], crop: [0.45, 0.4] },
-  tapp: { state: 'open', eye: [-2.06, 6.47, 6.92], at: [-4.2, 3.6, 13.2], crop: [0.5, 0.4] },
-  sigm: { state: 'open', eye: [0.44, 10.02, 0.08], at: [4.2, 4.1, 1.9], up: [0.8, 0.6, 0.09], crop: [0.62, 0.36] },
-  tlh: { state: 'base', eye: [0, 9, 8.53], at: [0, 2.2, 13], crop: [0.5, 0.36] },
+  chole: { step: 'cvs', crop: [0.42, 0.42] },
+  appe: { step: 'meso', crop: [0.45, 0.4] },
+  tapp: { step: 'mpo', crop: [0.5, 0.4] },
+  tlh: { step: 'field', crop: [0.5, 0.5] },
 };
 const LARGE = { quality: 0.8 }, TINY = { quality: 0.82, share: 0.62 };
 
 stage({ width: SIDE, height: SIDE }, async (page) => {
   fs.mkdirSync(OUT, { recursive: true });
   for (const [id, v] of Object.entries(VIEWS).filter(([id]) => process.argv.length < 3 || process.argv.includes(id))) {
-    await page.evaluate(async ([id, { state, eye, at, up = [0, 1, 0] }]) => {
-      const to = at.map((x, k) => x - eye[k]), l = Math.hypot(...to), dir = to.map((x) => x / l), k = up.reduce((s, x, i) => s + x * dir[i], 0);
-      await globalThis.engine.open(id, { state }, { eye, dir, up: up.map((x, i) => x - k * dir[i]), fov: 70 });
-    }, [id, v]);
-    await page.waitForFunction(() => globalThis.engine.settled, null, { timeout: 60000 });
+    await page.evaluate(async ([id, { step, pose }]) => { const { lab } = globalThis; await lab.open(id, lab.procedures.find((p) => p.id === id).steps.findIndex((s) => s.id === step), {}); if (pose) lab.pose(pose); }, [id, v]);
+    await page.waitForFunction(() => globalThis.lab.engine.settled, null, { timeout: 60000 });
     await page.waitForTimeout(400);
     const shot = (await page.screenshot()).toString('base64');
     const files = await page.evaluate(async ([shot, [w, h], [cx, cy], large, tiny]) => {

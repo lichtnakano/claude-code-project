@@ -1,5 +1,4 @@
 // 中間データに手順ごとの状態と構造を加える枠組みと、術式に共通の作図（管の切離、クリップ、結紮、線）
-import { surfaceGrid } from '../geometry/near.mjs';
 import { add, at, blank, cap, clip, cross, dot, ease, len, loosen, merge, mix, orient, paint, pose, score, size, smooth, spin, sub, tighten, tube, unit, vertex } from './mesh.mjs';
 
 /** 作図の色（画面の値） */
@@ -16,37 +15,15 @@ export class Stage {
   take(id, state) { const k = this.base.states.indexOf(state), list = this.entries(id, state); if (!list.length) throw new Error(`${state} に ${id} がない`); return merge(...list.map((m) => loosen(m, m.of[k]))); }
   /** 骨盤の面の、頂点 i が属する部分の名前 */
   partOf(m, i) { return this.base.parts[m.part[i] - 1] ?? ''; }
-  /** 骨盤の面 id の部分 from のうち、部分 beside に接するひと続きの所を、部分 to に分ける */
-  rename(id, from, to, beside) {
-    const { parts, meshes } = this.base, no = (q) => parts.indexOf(q) + 1; if (!no(to)) parts.push(to);
-    for (const { id: mine, out } of meshes) if (mine === id && out.part?.includes(no(from))) {
-      const P = out.position[0], names = new Map(), same = Array.from({ length: P.length / 3 }, (_, v) => { const k = `${P[3 * v]},${P[3 * v + 1]},${P[3 * v + 2]}`; if (!names.has(k)) names.set(k, v); return names.get(k); }), near = new Set(beside.map(no)), hit = new Set(); let more = true;
-      while (more) { more = false; for (let i = 0; i < out.index.length; i += 3) { const T = [0, 1, 2].map((k) => out.index[i + k]); if (T.some((v) => near.has(out.part[v]) || hit.has(same[v]))) for (const v of T) if (out.part[v] === no(from) && !hit.has(same[v])) { hit.add(same[v]); more = true; } } }
-      out.part = out.part.map((q, v) => (q === no(from) && hit.has(same[v]) ? no(to) : q));
-    }
-    return this;
-  }
   /** 状態 states で、構造 id を消す */
   drop(id, ...states) { for (const s of states) { const k = this.base.states.indexOf(s); for (const m of this.base.meshes) if (m.id === id) m.of[k] = -1; } return this; }
   /** 構造を加える。of は { 状態: 形の番号 } */
   put(id, mesh, of, extra = {}) { this.base.meshes.push({ id, of: this.base.states.map((s) => of[s] ?? -1), ...(mesh.uv ? {} : { plain: 1 }), ...(mesh.blend ? { blend: 1 } : {}), ...extra, out: tighten(mesh) }); return this; }
+  /** 構造 id の面を、形をすべて持ったまま edit で編集する。edit が null を返した面は、そのまま残す */
+  edit(id, edit) { for (const m of this.base.meshes) if (m.id === id) { const q = edit(loosen(m)); if (q) m.out = tighten(q); } return this; }
   /** 状態 state で見えている構造（ids を指定すれば、その構造だけ）の、位置・三角形・法線。parts を指定すれば、骨盤の面は、その名前の部分だけにする */
   shapes(state, ids = null, parts = null) {
     const k = this.base.states.indexOf(state); return this.base.meshes.filter((m) => m.of[k] >= 0 && !m.deep && (ids ? ids.includes(m.id) : true)).map((m) => { const q = loosen(m, m.of[k]), own = (i) => parts.includes(this.partOf(q, q.idx[i])); return { id: m.id, pos: q.P[0], idx: parts && q.part ? q.idx.filter((_, i) => own(3 * Math.floor(i / 3))) : q.idx, nrm: q.N }; });
-  }
-  /**
-   * 構造 id の面にのせた帯。rows は、状態 state での断面の列 { o：管の中心、a：帯の中央へ向かう向き、w：横の向き、half：幅の半分、c：色 }。
-   * 帯の頂点は、外側から見た面の三角形に結び付けるので、面が変形しても離れない
-   */
-  belt(id, state, rows, high = 0.03) {
-    const [m] = this.entries(id, state), shapes = m.out.position.map((_, k) => loosen(m, k)), now = shapes[m.of[this.base.states.indexOf(state)]], cast = this.cast([{ pos: now.P[0], idx: now.idx, nrm: now.N }]), grid = surfaceGrid([{ id, pos: now.P[0], idx: now.idx }], 1), side = [-1, -0.75, -0.4, 0, 0.4, 0.75, 1]; let hits = rows.map(({ o, a, w, half }) => side.map((x) => { const q = add(o, w, x * half); const wall = cast(q, add(q, a, 3))?.p; return wall ? add(wall, a, high) : add(q, a, 1); }));
-    // 管の反対側などへ 1 cm より離れて飛ぶ所で分け、いちばん長く続く部分だけを使う
-    const cuts = [0, ...hits.flatMap((q, i) => (i && len(sub(q[3], hits[i - 1][3])) > 1 ? [i] : [])), hits.length], [from, to] = cuts.slice(1).map((c, i) => [cuts[i], c]).reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a)); hits = hits.slice(from, to); rows = rows.slice(from, to);
-    // 腸管のひだを横切る所で帯が乱れないように、縦の向きにならしてから、面へ戻す
-    for (let r = 0; r < 4; r++) hits = hits.map((q, i) => (i && i < hits.length - 1 ? q.map((p, k) => mix(p, mix(hits[i - 1][k], hits[i + 1][k], 0.5), 0.5)) : q));
-    const b = { ...blank(), P: shapes.map(() => []), C: shapes.map(() => []) }; let far = 0;
-    const lines = hits.map((q, i) => { if (i) far += len(sub(q[3], hits[i - 1][3])); return q.map((p, k) => { const { a, c, half } = rows[i], skin = cast(add(p, a, 0.7), add(p, a, -0.2))?.p ?? p, x = side[k], lift = len(sub(skin, p)) < 0.35 ? dot(sub(p, skin), a) : 0; grid.distance(...skin, '', 1); const { t, v, w: u } = grid.found, [i0, i1, i2] = [now.idx[t], now.idx[t + 1], now.idx[t + 2]], pick = (z) => add(add(at(z, i0), sub(at(z, i1), at(z, i0)), v), sub(at(z, i2), at(z, i0)), u); return vertex(b, { p: shapes.map((z) => add(pick(z.P[0]), unit(pick(z.N)), Math.max(0, lift) + (Math.abs(x) === 1 ? 0 : high))), n: unit(pick(shapes[0].N)), c, uv: [far, x * half] }); }); });
-    lines.slice(1).forEach((q, i) => { for (let k = 0; k < side.length - 1; k++) b.idx.push(lines[i][k], q[k], q[k + 1], lines[i][k], q[k + 1], lines[i][k + 1]); }); return orient(b);
   }
   /** 点 eye から点 to への視線が最初に当たる点 p と、そこの法線 n（手前向き）を返す関数。list は shapes の返す値 */
   cast(list) {
@@ -106,18 +83,18 @@ export function clipShape(o, d, p, { long = 0.75, gap = 0.055, r = 0.05, color =
 }
 
 /**
- * 管を切り離す。line：中心線、cut：切る位置（始点からの cm）、gap：断端の間隔、clips：クリップの位置、front：手前の向き。
+ * 管を切り離す。line：中心線、cut：切る位置（始点からの cm）、gap：断端の間隔、clips：クリップの位置、seals：凝固して平らにつぶれる位置（クリップは置かない）、front：手前の向き。
  * end：切り口の縁の色 edge、中心の色 core、ふくらみ bulge。返す値は、始点の側 near と反対側 far の管（断端をふさいだもの）と、それぞれのクリップ
  */
-export function divide(m, line, { cut, gap, clips = [], front, squeeze = 0.38, clipSize = {}, end: face = {} }) {
-  const marks = clips.map((s) => { const { o, d } = along(line, s), p = unit(sub(front, d.map((v) => v * dot(front, d)))); return { s, o, d, p }; }); let geo = line.geo, q = m;
+export function divide(m, line, { cut, gap, clips = [], seals = [], front, squeeze = 0.38, clipSize = {}, end: face = {} }) {
+  const marks = [...clips, ...seals].map((s) => { const { o, d } = along(line, s), p = unit(sub(front, d.map((v) => v * dot(front, d)))); return { s, o, d, p, clip: clips.includes(s) }; }); let geo = line.geo, q = m;
   const split = (s) => { const f = across(q, line, geo, s), a = clip(q, f).mesh, b = clip(q, f.map((v) => -v)).mesh, both = merge(a, b); const near = new Map(); for (let i = 0; i < size(q); i++) near.set(at(q.P[0], i).map((v) => Math.round(v * 1e3)).join(), geo[i]); geo = Float64Array.from({ length: size(both) }, (_, i) => near.get(at(both.P[0], i).map((v) => Math.round(v * 1e3)).join()) ?? s); q = both; };
   for (const { s } of marks) for (const w of [-0.16, -0.05, 0.05, 0.16]) split(s + w);
   // クリップの所で、管を平らにつぶす
   const flat = pose(q, 0, (p) => { let o = p; for (const c of marks) { const v = sub(o, c.o), a = dot(v, c.d); if (Math.abs(a) > 0.17 || len(v) > 0.9) continue; const w = 1 - ease(0.05, 0.17, Math.abs(a)), y = dot(v, c.p), side = sub(sub(v, c.d.map((k) => k * a)), c.p.map((k) => k * y)); o = add(add(add(c.o, c.d, a), c.p, y * (1 + w * (squeeze - 1))), side, 1 + w * 0.35); } return o; });
   const end = (s, sign) => { const f = across(flat, line, geo, s).map((v) => sign * v), { mesh, rim } = clip(flat, f), { d } = along(line, s); return cap(mesh, rim, d.map((v) => -sign * v), { edge: COLOR.wall, core: COLOR.lumen, bulge: 0.02, ...face }); };
   const far = end(cut + gap / 2, 1), near = end(cut - gap / 2, -1), shape = (c) => clipShape(c.o, c.d, c.p, clipSize);
-  const group = (test) => { const list = marks.filter(test).map(shape); return list.length ? merge(...list) : null; };
+  const group = (test) => { const list = marks.filter((c) => c.clip && test(c)).map(shape); return list.length ? merge(...list) : null; };
   return { near, far, nearClips: group((c) => c.s < cut), farClips: group((c) => c.s > cut) };
 }
 

@@ -1,12 +1,12 @@
 // 通信なしで開ける HTML を作る。画面、処理、形、テクスチャ、画像を 1 枚に収め、dist-single/ に書き出す。
 // 全術式を 1 枚にすると、zip に圧縮しても 9 MB になるので、7 MB 以下に収まるように術式で 2 枚に分ける。
-// 使い方：node pipeline/offline.mjs [術式,術式… …]      既定は chole,appe,tapp sigm,tlh
+// 使い方：node pipeline/offline.mjs [術式,術式… …]      既定は chole,appe tapp,tlh
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'vite';
 
-const ROOT = path.join(import.meta.dirname, '..'), OUT = path.join(ROOT, 'dist-single'), NAMES = { chole: '胆嚢', appe: '虫垂', tapp: '鼠径', sigm: 'S状結腸', tlh: '子宮' };
-const sets = (process.argv.length > 2 ? process.argv.slice(2) : ['chole,appe,tapp', 'sigm,tlh']).map((s) => s.split(','));
+const ROOT = path.join(import.meta.dirname, '..'), OUT = path.join(ROOT, 'dist-single'), NAMES = { chole: '胆嚢', appe: '虫垂', tapp: '鼠径', tlh: '子宮' };
+const sets = (process.argv.length > 2 ? process.argv.slice(2) : ['chole,appe', 'tapp,tlh']).map((s) => s.split(','));
 
 /** 術式の一覧を ids に絞り、その術式の形のデータを、HTML に埋め込んだ文字から読むようにする */
 const embed = (ids) => ({

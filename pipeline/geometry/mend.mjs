@@ -212,7 +212,7 @@ function rootOf(p, { link }, wall, near) {
  * 腸間膜の根は、元の形では後腹膜から数 mm 浮いた所でまっすぐ途切れている。実際には、膜をおおう腹膜がそのまま後腹膜へ折り返す。
  * そこで、根の縁を壁から rise cm の高さまで膜に沿って引き上げ、そこから壁へなだらかに移る幅 wide cm の面を継ぎ足す。折り返す向きは、膜が壁に向かって傾いている側とする。
  * 壁と交わる線が乱れないように、面の端は 40° ほどの角度で壁の中へ沈め、明るさも壁に合わせる。level：膜と壁の、ふだんの頂点の明るさ（0〜1）。
- * opened(k)：形 k のときに切り開いてある面。根がそこを横切るとき（S 状結腸の開窓）は継ぎ足さない。継ぎ足した面が壁と交わる線（点の列）を返す
+ * opened(k)：形 k のときに切り開いてある面。根がそこを横切るときは継ぎ足さない。継ぎ足した面が壁と交わる線（点の列）を返す
  */
 export function skirt(q, walls, opened, eyes, level, rise = 0.5, wide = 0.9, rows = 5) {
   const { P, idx } = q, net = web(P, idx), { at, near } = net, n = at.length, root = rootOf(P[0], net, wallAt(walls(0), eyes, 0.8), 0.75), M = root.length, on = new Set(root); if (M < 20) return [];

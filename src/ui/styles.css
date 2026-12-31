@@ -66,6 +66,14 @@ body[data-mode="title"] #scope { display: none; }
 #again { min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: #06211e; font-weight: 600; pointer-events: auto; }
 #back { position: absolute; left: max(12px, var(--left)); top: max(12px, var(--top)); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(11 17 19 / .72); }
 #back svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform: translateX(-1px); }
+/* 光学軸の回転つまみ。針の向きが、斜視鏡の見ている側 */
+#dial { position: absolute; right: max(12px, var(--right)); top: 50%; width: 52px; height: 52px; margin-top: -26px; border-radius: 50%; background: repeating-conic-gradient(from -1.5deg, rgb(255 255 255 / .5) 0 3deg, transparent 3deg 30deg), rgb(11 17 19 / .72); cursor: grab; touch-action: none; }
+#dial:active { cursor: grabbing; }
+#dial::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #1c282b; }
+#dial i { position: absolute; inset: 0; transform: rotate(var(--spin, 0deg)); }
+#dial i::before { content: ""; position: absolute; left: 50%; bottom: 9px; width: 18px; height: 11px; margin-left: -9px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+#dial i::after { content: ""; position: absolute; left: 50%; top: 12px; bottom: 19px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--accent); }
+body:not([data-mode="free"]) #dial { display: none; }
 
 /* 下のバー */
 .bar { display: grid; gap: 0 14px; padding: 0 max(12px, var(--right)) calc(5px + var(--bottom)) max(12px, var(--left)); background: var(--ground); user-select: none; }

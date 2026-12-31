@@ -12,11 +12,11 @@ export const paint = (...rgb) => rgb.map((v) => { const q = v / 255; return 255 
 /** 軸 a（単位ベクトル）のまわりに、点 o を中心に r ラジアン回す */
 export const spin = (p, o, a, r) => { const v = sub(p, o), c = Math.cos(r), s = Math.sin(r), k = dot(a, v) * (1 - c), w = cross(a, v); return [0, 1, 2].map((i) => o[i] + v[i] * c + w[i] * s + a[i] * k); };
 
-/** 整数の列で入っている構造の、形 shape だけを、編集できる形で取り出す。変形した形の法線は、画面に描くときと同じ計算（bent）で求める */
+/** 整数の列で入っている構造の、形 shape だけ（省けば、すべての形）を、編集できる形で取り出す。変形した形の法線は、画面に描くときと同じ計算（bent）で求める。すべての形を取り出すときの法線は、基準の形のもの */
 export function loosen({ out }, shape) {
   const n = out.position[0].length / 3, wide = (q, scale) => { const o = new Int16Array(4 * n); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[4 * i + k] = Math.round(scale * q[3 * i + k]); return o; };
   const N = shape ? bent({ head: { v: n }, index: out.index, position: out.position.map((p) => wide(p, 1)), normal: wide(out.normal, 127) }, shape) : null;
-  return { idx: Array.from(out.index), P: [Array.from(out.position[shape], (v) => v * STEP)], N: N ? Array.from({ length: 3 * n }, (_, i) => N[4 * Math.floor(i / 3) + (i % 3)] / 127) : Array.from(out.normal), C: [Array.from(out.color[shape])], part: out.part ? Array.from(out.part) : null, blend: out.blend ? Array.from(out.blend) : null, uv: out.uv ? Array.from(out.uv, (v) => v * UV_STEP) : null };
+  return { idx: Array.from(out.index), P: (shape === undefined ? out.position : [out.position[shape]]).map((p) => Array.from(p, (v) => v * STEP)), N: N ? Array.from({ length: 3 * n }, (_, i) => N[4 * Math.floor(i / 3) + (i % 3)] / 127) : Array.from(out.normal), C: (shape === undefined ? out.color : [out.color[shape]]).map((c) => Array.from(c)), part: out.part ? Array.from(out.part) : null, blend: out.blend ? Array.from(out.blend) : null, uv: out.uv ? Array.from(out.uv, (v) => v * UV_STEP) : null };
 }
 
 export const blank = (like) => ({ idx: [], P: like ? like.P.map(() => []) : [[]], N: [], C: like ? like.C.map(() => []) : [[]], part: like?.part ? [] : null, blend: like?.blend ? [] : null, tag: like?.tag ? [] : null, uv: like && !like.uv ? null : [] });

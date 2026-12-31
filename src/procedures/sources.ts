@@ -22,17 +22,6 @@ export const SOURCES = {
   '10.1007/s10029-015-1396-z': 'Reinpold W, et al. Hernia 2015;19(4):539–548',
   '10.1007/s10029-015-1444-8': 'Ates M, et al. Hernia 2016;20(5):659–665',
   '10.1007/s10029-014-1301-1': 'Köhler G, et al. Hernia 2015;19(3):389–394',
-  // S状結腸切除術
-  '10.1097/DCR.0b013e31826b74ef': 'Haas EM, et al. Dis Colon Rectum 2012;55(11):1179–1182',
-  '10.1007/s00423-011-0891-7': 'Petersen S, Schwenk W. Langenbecks Arch Surg 2012;397(3):487–490',
-  '10.1007/s10151-017-1672-2': 'Rickard MJFX, et al. Tech Coloproctol 2017;21(8):673–677',
-  '10.1016/j.amjsurg.2010.01.031': 'Palter VN, et al. Am J Surg 2011;201(2):251–259',
-  '10.1007/s00464-019-07281-0': 'Kitaguchi D, et al. Surg Endosc 2020;34(11):4924–4931',
-  '10.1007/s10147-019-01485-z': 'Hashiguchi Y, et al. Int J Clin Oncol 2020;25(1):1–42',
-  '10.1111/j.1463-1318.2010.02384.x': 'Moszkowicz D, et al. Colorectal Dis 2011;13(12):1326–1334',
-  '10.1007/s10151-022-02622-z': 'Kutlu B, et al. Tech Coloproctol 2022;26(8):655–664',
-  '10.1007/s00384-019-03281-7': 'Hajibandeh S, et al. Int J Colorectal Dis 2019;34(5):787–799',
-  '10.1007/s00595-022-02639-9': 'Brollo PP, et al. Surg Today 2024;54(4):291–309',
   // 子宮全摘術
   '10.3390/diagnostics15141736': 'Lampé R, et al. Diagnostics 2025;15(14):1736',
   '10.1016/j.jmig.2019.06.001': 'Gueli Alletti S, et al. J Minim Invasive Gynecol 2020;27(1):22–23',

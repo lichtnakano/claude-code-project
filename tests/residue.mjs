@@ -12,6 +12,9 @@ const WORDS = {
   '3D アトラス': /アトラス|atlas/i,
   重要な展開: /重要な展開|nextExpo|goView|\bEXPO\b/,
   'V20 の画面処理': /\b(swapMats|openLap|closeMode|openHome|lessons\.js|learn\.js)\b/,
+  S状結腸切除術: /S\s?状結腸(切除|間膜の内側アプローチ)|\bsigm\b|sigm[-_.]|sigmoidectomy|inferiorMesenteric|imaPedicle/i,
+  下腹神経: /下腹神経|腰内臓神経|上下腹神経叢|hypogastric|(?<!mesenteric_)splanchnic/i,
+  'V21 までの棒状の鉗子と視点': /\b(graspFundus|graspInfundibulum|graspMesoappendix|Orbit)\b/,
 };
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'), walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
 const sources = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && fs.existsSync(path.join(ROOT, f)) && !f.startsWith('docs/') && f !== SELF);

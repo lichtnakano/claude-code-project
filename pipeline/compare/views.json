@@ -1,19 +1,18 @@
 {
   "scenes": [
-    {"id": "chole", "proc": "chole", "state": "lift", "title": "胆嚢摘出術", "photo": "p03_60", "scene": "胆嚢・胃・脂肪", "view": {"eye": [-2.244, 10.175, -7.516], "dir": [-0.174, -0.792, -0.585], "up": [-0.227, 0.61, -0.759], "fov": 70}},
-    {"id": "appe", "proc": "appe", "state": "fan", "title": "虫垂切除術", "photo": "p25_40", "scene": "腸管・大網・腹壁", "view": {"eye": [-4.328, 8.221, 8.044], "dir": [-0.24, -0.862, 0.447], "up": [-0.408, 0.507, 0.759], "fov": 70}},
-    {"id": "tapp", "proc": "tapp", "state": "open", "title": "鼠径ヘルニア修復術（TAPP）", "photo": "p26_02", "scene": "腹壁の腹膜と脂肪", "view": {"eye": [-2.061, 6.474, 6.918], "dir": [-0.277, -0.238, 0.931], "up": [-0.068, 0.971, 0.228], "fov": 70}},
-    {"id": "sigm", "proc": "sigm", "state": "open", "title": "S状結腸切除術", "photo": "p31_44", "scene": "持ち上げた腸間膜と剥離層", "view": {"eye": [0.436, 10.024, 0.079], "dir": [0.573, -0.795, 0.201], "up": [0.797, 0.597, 0.09], "fov": 70}},
-    {"id": "tlh", "proc": "tlh", "state": "base", "title": "子宮全摘術", "photo": "p25_04", "scene": "血管の走る漿膜（DSAD に子宮の場面はない）", "view": {"eye": [0, 9.001, 8.534], "dir": [0, -0.841, 0.541], "up": [0, 0.541, 0.841], "fov": 70}}
+    {"id": "chole", "proc": "chole", "step": "fundus", "title": "胆嚢摘出術", "photo": "p03_60", "scene": "胆嚢・胃・脂肪", "view": {"eye": [-2.244, 10.175, -7.516], "dir": [-0.174, -0.792, -0.585], "up": [-0.227, 0.61, -0.759]}},
+    {"id": "appe", "proc": "appe", "step": "meso", "title": "虫垂切除術", "photo": "p25_40", "scene": "腸管・大網・腹壁", "view": {"eye": [-4.328, 8.221, 8.044], "dir": [-0.24, -0.862, 0.447], "up": [-0.408, 0.507, 0.759]}},
+    {"id": "tapp", "proc": "tapp", "step": "mpo", "title": "鼠径ヘルニア修復術（TAPP）", "photo": "p26_02", "scene": "腹壁の腹膜と脂肪", "view": {"eye": [-2.061, 6.474, 6.918], "dir": [-0.277, -0.238, 0.931], "up": [-0.068, 0.971, 0.228]}},
+    {"id": "tlh", "proc": "tlh", "step": "field", "title": "子宮全摘術", "photo": "p25_04", "scene": "血管の走る漿膜（DSAD に子宮の場面はない）", "view": {"eye": [0, 9.001, 8.534], "dir": [0, -0.841, 0.541], "up": [0, 0.541, 0.841]}}
   ],
   "closeups": [
-    {"id": "near_liver", "tissue": "liver", "proc": "chole", "state": "lift", "view": {"eye": [-2.134, 9.92, -8.207], "dir": [0.148, -0.342, -0.928], "up": [-0.227, 0.61, -0.759], "fov": 70}},
-    {"id": "near_gallbladder", "tissue": "gallbladder", "proc": "chole", "state": "lift", "view": {"eye": [-3.356, 9.289, -7.263], "dir": [-0.355, -0.45, -0.82], "up": [-0.353, 0.542, -0.763], "fov": 70}},
-    {"id": "near_serosa", "tissue": "serosa", "proc": "sigm", "state": "open", "view": {"eye": [0.286, 9.959, 2.892], "dir": [-0.555, -0.794, -0.249], "up": [0.097, 0.178, 0.979], "fov": 70}},
-    {"id": "near_fat", "tissue": "fat", "proc": "chole", "state": "lift", "view": {"eye": [-1.834, 6.839, -7.461], "dir": [-0.101, -0.293, -0.951], "up": [-0.177, 0.741, -0.648], "fov": 70}},
-    {"id": "near_peritoneum", "tissue": "peritoneum", "proc": "appe", "state": "fan", "view": {"eye": [-3.665, 6.029, 8.372], "dir": [0.287, -0.947, 0.142], "up": [-0.408, 0.507, 0.759], "fov": 70}},
-    {"id": "near_muscle", "tissue": "muscle", "proc": "tapp", "state": "open", "view": {"eye": [-2.511, 6.04, 9.238], "dir": [-0.494, 0.266, 0.828], "up": [-0.051, 0.97, 0.238], "fov": 70}},
-    {"id": "near_areolar", "tissue": "areolar", "proc": "sigm", "state": "open", "view": {"eye": [1.23, 5.738, 0.82], "dir": [0.18, -0.969, 0.168], "up": [0.797, 0.597, 0.09], "fov": 70}},
-    {"id": "near_vessel", "tissue": "vessel", "proc": "tapp", "state": "open", "view": {"eye": [-3.391, 4.258, 12.077], "dir": [-0.359, -0.282, 0.89], "up": [-0.051, 0.97, 0.238], "fov": 70}}
+    {"id": "near_liver", "tissue": "liver", "proc": "chole", "step": "fundus", "view": {"eye": [-2.134, 9.92, -8.207], "dir": [0.148, -0.342, -0.928], "up": [-0.227, 0.61, -0.759]}},
+    {"id": "near_gallbladder", "tissue": "gallbladder", "proc": "chole", "step": "fundus", "view": {"eye": [-3.356, 9.289, -7.263], "dir": [-0.355, -0.45, -0.82], "up": [-0.353, 0.542, -0.763]}},
+    {"id": "near_serosa", "tissue": "serosa", "proc": "appe", "step": "meso", "view": {"eye": [-6.0, 7.4, 5.8], "dir": [-0.511, -0.852, 0.114], "up": [-0.832, 0.524, 0.185]}},
+    {"id": "near_fat", "tissue": "fat", "proc": "chole", "step": "fundus", "view": {"eye": [-1.834, 6.839, -7.461], "dir": [-0.101, -0.293, -0.951], "up": [-0.177, 0.741, -0.648]}},
+    {"id": "near_peritoneum", "tissue": "peritoneum", "proc": "appe", "step": "meso", "view": {"eye": [-3.665, 6.029, 8.372], "dir": [0.287, -0.947, 0.142], "up": [-0.408, 0.507, 0.759]}},
+    {"id": "near_muscle", "tissue": "muscle", "proc": "tapp", "step": "mpo", "view": {"eye": [-2.511, 6.04, 9.238], "dir": [-0.494, 0.266, 0.828], "up": [-0.051, 0.97, 0.238]}},
+    {"id": "near_areolar", "tissue": "areolar", "proc": "tapp", "step": "mpo", "view": {"eye": [-2.2, 5.6, 15.2], "dir": [0.229, -0.458, 0.859], "up": [0.118, 0.889, 0.443]}},
+    {"id": "near_vessel", "tissue": "vessel", "proc": "tapp", "step": "mpo", "view": {"eye": [-3.391, 4.258, 12.077], "dir": [-0.359, -0.282, 0.89], "up": [-0.051, 0.97, 0.238]}}
   ]
 }

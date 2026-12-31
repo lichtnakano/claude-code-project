@@ -4,10 +4,21 @@ import { DoubleSide, GLSL3, RawShaderMaterial, type IUniform } from 'three';
 import type { SurfaceKind } from '../generated/structures.ts';
 import type { PlainKind, TissueId } from '../types.ts';
 import { UV_STEP } from './codec.ts';
+import { FUNNEL, PORTS, WIDE } from './forge.ts';
 import type { Tissue } from './textures.ts';
 
-/** すべての材質で共有する値。露出、ピントの合う距離（cm）、形と見せ方の切り替えの進み具合（0：前、1：次）、画面の 1 px に当たる描画の画素数 */
-export interface Light { uEnergy: IUniform<number>; uFocus: IUniform<number>; uMix: IUniform<number>; uPixel: IUniform<number> }
+/** 描き分けのための層。SCREEN_LAYER には、画面にだけ描き測光では描かないもの（奥行きだけを先に描く面、作図の線と範囲）を、TRACE_LAYER には、構造を見分けるための面を入れる */
+export const SCREEN_LAYER = 1, TRACE_LAYER = 2;
+
+/** 同時に把持できる所の数と、1 か所につき使う 4 つ組の数 */
+export const GRIPS = 3, GRIP = 3;
+
+/**
+ * すべての材質で共有する値。uEnergy：露出、uFocus：ピントの合う距離（cm）、uMix：前の形から次の形への割合、uShow：前の見せ方から次の見せ方への割合、uPixel：画面の 1 px に当たる描画の画素数、
+ * uGrip：把持 1 か所につき（つまむ点、引き上げる高さ）（ポートへの向き、半径）（ジョーの開く向き、寄せる割合）、uPort：ポートごとの、腹膜の引き込み（rig.ts の funnel）
+ */
+export interface Light { uEnergy: IUniform<number>; uFocus: IUniform<number>; uMix: IUniform<number>; uShow: IUniform<number>; uPixel: IUniform<number>; uGrip: IUniform<number[]>; uPort: IUniform<number[]> }
+export const newLight = (energy: number): Light => ({ uEnergy: { value: energy }, uFocus: { value: 10 }, uMix: { value: 0 }, uShow: { value: 0 }, uPixel: { value: 1 }, uGrip: { value: new Array<number>(4 * GRIPS * GRIP).fill(0) }, uPort: { value: new Array<number>(4 * PORTS * FUNNEL).fill(0) } });
 
 /** 構造ごとの見せ方。強調の強さと、不透明度 */
 export interface Tone { uGlow: IUniform<number>; uAlpha: IUniform<number> }
@@ -43,10 +54,53 @@ const SKIN: Record<TissueId, Skin> = {
 };
 
 // 結腸ひもや間膜の中を走る血管は、間引いた面に埋もれないように、奥行きだけを LIFT cm 手前へ寄せる。画面上の位置は変わらない
-// 形が変わる間は、前の形（from）と次の形（position）の間を、uMix の割合で動かす
+// 形が変わる間は、前の形（from）と次の形（position）の間を、uMix の割合で動かす。そのあとに、鉗子でつまんだ所のひだと、トロッカーのまわりの腹膜の引き込みを加える
 const PLACE = `invariant gl_Position;
 in vec4 position, from; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform float uMix;
-vec4 world() { return modelMatrix * vec4(mix(from.xyz, position.xyz, uMix), 1.0); }
+#ifdef WALL
+uniform vec4 uPort[${PORTS * FUNNEL}];
+// 孔の縁（もとの面では点のまわりの円）を筒の表面へ移し、外側へ向けてもとの面に戻す。shade は、孔の縁の暗さ
+vec3 drape(vec3 p, inout float shade) {
+  for (int i = 0; i < ${PORTS * FUNNEL}; i += ${FUNNEL}) {
+    float r0 = uPort[i].w; vec3 n = uPort[i + 1].xyz, q = p - uPort[i].xyz; float h = dot(q, n), r = length(q - h * n), far = max(0.0, r - r0);
+    if (r0 <= 0.0 || far > ${WIDE.toFixed(2)} || abs(h) > 1.6) continue;
+    vec3 d = uPort[i + 2].xyz, s1 = uPort[i + 3].xyz, s2 = uPort[i + 4].xyz, u1 = normalize(s1 - n * dot(s1, n)), u2 = cross(n, u1); float slide = uPort[i + 3].w, rho = uPort[i + 4].w;
+    vec2 c = vec2(dot(q, u1), dot(q, u2)) / max(r, 1e-4); float a = atan(c.y, c.x), k = pow(1.0 - smoothstep(0.0, ${WIDE.toFixed(2)}, far), 1.2);
+    vec3 rim = rho * (c.x * s1 + c.y * s2) + d * (uPort[i + 1].w - slide * tanh(uPort[i + 2].w * c.x / slide)) - r0 * (c.x * u1 + c.y * u2);
+    float fold = 0.045 * cos(9.0 * a + 1.4 * sin(2.0 * a)) * smoothstep(0.0, 0.12, far) * (1.0 - smoothstep(0.14, 0.8, far)) + 0.02 * cos(14.0 * a + 0.7) * smoothstep(0.1, 0.35, far) * (1.0 - smoothstep(0.5, 1.05, far));
+    p += rim * k + n * (fold * min(1.0, rho / r0)); shade *= mix(1.0, 0.5 + 0.5 * smoothstep(0.0, 0.32, far), min(1.0, rho / r0));
+  }
+  return p;
+}
+#endif
+#ifdef HELD
+uniform vec4 uGrip[${GRIPS * GRIP}]; uniform float uHeld[${GRIPS}];
+// つまんだ所の組織は、ジョーの間へ寄り、ポートの側へ引き上げられて、ひだになる
+vec3 pinch(vec3 p) {
+  for (int k = 0; k < ${GRIPS}; k++) {
+    int i = ${GRIP} * k; if (uGrip[i].w * uHeld[k] <= 0.0) continue;
+    vec3 q = p - uGrip[i].xyz; float w = 1.0 - smoothstep(0.0, uGrip[i + 1].w, length(q));
+    w *= w; p += uGrip[i + 1].xyz * (uGrip[i].w * w) - uGrip[i + 2].xyz * (dot(q, uGrip[i + 2].xyz) * uGrip[i + 2].w * w);
+  }
+  return p;
+}
+#endif
+vec3 rest() { return (modelMatrix * vec4(mix(from.xyz, position.xyz, uMix), 1.0)).xyz; }
+#if defined(WALL) || defined(HELD)
+#define BENT
+vec3 bend(vec3 p) {
+#ifdef WALL
+  float shade = 1.0; p = drape(p, shade);
+#endif
+#ifdef HELD
+  p = pinch(p);
+#endif
+  return p;
+}
+vec4 world() { return vec4(bend(rest()), 1.0); }
+#else
+vec4 world() { return vec4(rest(), 1.0); }
+#endif
 vec4 place(vec4 eye) {
 #ifdef LIFT
   eye.xyz *= 1.0 - LIFT / length(eye.xyz);
@@ -54,7 +108,7 @@ vec4 place(vec4 eye) {
   return projectionMatrix * eye;
 }`;
 
-const VERTEX = `precision highp float;
+const VERTEX = `precision highp float; uniform float uShow;
 in vec4 normal, color, fromNormal, fromColor; in vec2 uv;
 out vec3 vWorld, vNormal, vEye; out vec4 vTint; out vec2 vUv; out float vEdge, vJoin;
 #ifdef MARK
@@ -62,10 +116,20 @@ in vec4 mark; out vec3 vMark;
 #endif
 ${PLACE}
 void main() {
-  vec4 at = world(), eye = viewMatrix * at;
-  vWorld = at.xyz; vNormal = mix(fromNormal.xyz, normal.xyz, uMix); vEye = eye.xyz; vTint = mix(fromColor, color, uMix); vUv = uv * ${UV_STEP}; vEdge = normal.w * 6.35; vJoin = position.w * 0.001;
+  vec4 at = world(), eye = viewMatrix * at; vec3 n = mix(fromNormal.xyz, normal.xyz, uMix);
+#ifdef BENT
+  vec3 r = rest();
+  if (distance(r, at.xyz) > 0.004) {      // ひだと引き込みで変わった面の向きは、すぐ隣の点の動きから求め直す
+    vec3 m = normalize(n), t = normalize(cross(m, abs(m.x) < 0.8 ? vec3(1, 0, 0) : vec3(0, 1, 0))), b = cross(m, t);
+    n = normalize(cross(bend(r + 0.02 * t) - at.xyz, bend(r + 0.02 * b) - at.xyz));
+  }
+#endif
+  vWorld = at.xyz; vNormal = n; vEye = eye.xyz; vTint = mix(fromColor, color, uMix); vUv = uv * ${UV_STEP}; vEdge = normal.w * 6.35; vJoin = position.w * 0.001;
+#ifdef WALL
+  float shade = 1.0; drape(r, shade); vTint.rgb *= shade;
+#endif
 #ifdef MARK
-  vMark = vec3(mark.xy, mix(mark.z, mark.w, uMix));
+  vMark = vec3(mark.xy, mix(mark.z, mark.w, uShow));
 #endif
   gl_Position = place(eye);
 }`;
@@ -75,7 +139,7 @@ const ACCENT = 'vec3(0.6, 0.95, 0.9)';
 
 const FRAGMENT = `precision highp float;
 in vec3 vWorld, vNormal, vEye; in vec4 vTint; in vec2 vUv; in float vEdge, vJoin; out vec4 oColor;
-uniform vec3 cameraPosition; uniform float uEnergy, uFocus, uMix, uPixel, uGlow, uAlpha;
+uniform vec3 cameraPosition; uniform float uEnergy, uFocus, uShow, uPixel, uGlow, uAlpha;
 #ifdef MARK
 in vec3 vMark;      // 部分ごとの強調の強さ（前、次）と、不透明度
 #endif
@@ -152,7 +216,7 @@ void main() {
   // 骨盤の面の一部分を強調するときは、部分の境目に線を引く
   vec2 g2 = vMark.xy, line = 1.0 - smoothstep(vec2(0.5), vec2(1.3), abs(g2 - 0.5) / max(fwidth(g2), vec2(1e-4)) / uPixel);
   if (vMark.z < 0.02) discard;
-  glow = mix(g2.x, g2.y, uMix); alpha *= vMark.z; shown = mix(shown, ${ACCENT}, 0.8 * mix(line.x, line.y, uMix));
+  glow = mix(g2.x, g2.y, uShow); alpha *= vMark.z; shown = mix(shown, ${ACCENT}, 0.8 * mix(line.x, line.y, uShow));
 #endif
   // 輪郭までの距離を、傾きの余弦の 2 乗とその変化率から求め、構造の太さによらず同じ幅で縁取る
   float lean = dot(normalize(vNormal), V), side = lean * lean, outline = 1.0 - smoothstep(1.2, 2.6, side / max(fwidth(side), 1e-5) / uPixel), edge = smoothstep(0.45, 0.95, rim);
@@ -168,7 +232,7 @@ const FLAT = `precision mediump float;
 in vec4 vTint; out vec4 oColor; uniform float uAlpha;
 void main() { oColor = vec4(pow(vTint.rgb, vec3(0.4545)), uAlpha * SHARE); }`;
 
-export interface SurfaceOptions {
+export interface SurfaceOptions extends Build {
   kind: SurfaceKind;
   tissue?: Tissue | undefined;
   /** 頂点の割合に応じて混ぜる、2 つ目の組織（脂肪） */
@@ -179,25 +243,24 @@ export interface SurfaceOptions {
   hue?: number | undefined;
   /** 液の膜の反射の強さを、組織ごとの値から変えるとき */
   wet?: number | undefined;
-  /** 手前へ寄せて描く量（cm） */
-  lift: number;
   /** 骨盤の面のうち腹膜でない部分：まわりの腹膜のテクスチャと、その頂点の明るさ */
   around?: { tissue: Tissue; brightness: number } | undefined;
   light: Light;
   tone: Tone;
-  /** 部分ごとに見せ方を変える面（骨盤の腹膜） */
-  marked: boolean;
 }
 
 /** テクスチャの繰り返し（1 cm あたりの枚数）と、縮小版を選ぶときの基準（1 cm あたりの画素数の対数） */
 const tiling = (t: Tissue): [number, number] => [1 / t.tileCm, Math.log2(t.size / t.tileCm)];
 
-const raised = (lift: number): Record<string, string> => (lift ? { LIFT: lift.toFixed(3) } : {});
+/** 形の計算の種類。lift：手前へ寄せて描く量（cm）、wall：トロッカーの通る腹壁か、marked：部分ごとに見せ方を変える面（骨盤の腹膜）か、held：鉗子でつまむ構造なら、把持ごとに、一緒に動くか（0 か 1） */
+export interface Build { lift: number; wall: boolean; marked: boolean; held: IUniform<number[]> | null }
+const built = ({ lift, wall, marked, held }: Build): Record<string, string> => ({ ...(lift ? { LIFT: lift.toFixed(3) } : {}), ...(wall ? { WALL: '' } : {}), ...(marked ? { MARK: '' } : {}), ...(held ? { HELD: '' } : {}) });
+/** 形を決める値。奥行きだけの材質なども使う */
+const shaping = ({ uMix, uGrip, uPort }: Light, { wall, held }: Build): Record<string, IUniform> => ({ uMix, ...(wall ? { uPort } : {}), ...(held ? { uGrip, uHeld: held } : {}) });
 
 export function surfaceMaterial(o: SurfaceOptions): RawShaderMaterial {
-  const uniforms: Record<string, IUniform> = { ...o.light, ...o.tone }, defines = raised(o.lift), t = o.tissue;
-  if (o.kind === 'line' || o.kind === 'zone') return new RawShaderMaterial({ name: o.kind, glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FLAT, uniforms, defines: { ...defines, SHARE: o.kind === 'zone' ? '0.38' : '1.0' }, side: DoubleSide, transparent: o.kind === 'zone', depthWrite: o.kind === 'line' });
-  if (o.marked) defines.MARK = '';
+  const { uEnergy, uFocus, uShow, uPixel } = o.light, uniforms: Record<string, IUniform> = { uEnergy, uFocus, uShow, uPixel, ...shaping(o.light, o), ...o.tone }, defines = built(o), t = o.tissue;
+  if (o.kind === 'line' || o.kind === 'zone') return new RawShaderMaterial({ name: o.kind, glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FLAT, uniforms, defines: { ...defines, SHARE: o.kind === 'zone' ? '0.38' : '1.0' }, side: DoubleSide, transparent: true, depthWrite: false });
   if (t && isTissue(o.kind)) {
     const s = SKIN[o.kind];
     Object.assign(uniforms, {
@@ -213,15 +276,15 @@ export function surfaceMaterial(o: SurfaceOptions): RawShaderMaterial {
 }
 
 /** 奥行きだけを先に描く材質。隠れる面の計算を省く。glass は、半透明の構造のいちばん手前の面だけを残すために使う。marked の面では、消した部分を描かない */
-export const depthMaterial = (lift: number, uMix: IUniform<number>, glass: boolean, marked: boolean): RawShaderMaterial => new RawShaderMaterial({
-  glslVersion: GLSL3, side: DoubleSide, colorWrite: false, transparent: glass, defines: { ...raised(lift), ...(marked ? { MARK: '' } : {}) }, uniforms: { uMix },
-  vertexShader: `precision highp float;\n${PLACE}
+export const depthMaterial = (o: Build, light: Light, glass: boolean): RawShaderMaterial => new RawShaderMaterial({
+  glslVersion: GLSL3, side: DoubleSide, colorWrite: false, transparent: glass, defines: built(o), uniforms: { ...shaping(light, o), uShow: light.uShow },
+  vertexShader: `precision highp float; uniform float uShow;\n${PLACE}
 #ifdef MARK
 in vec4 mark; out float vLeft;
 #endif
 void main() {
 #ifdef MARK
-  vLeft = mix(mark.z, mark.w, uMix);
+  vLeft = mix(mark.z, mark.w, uShow);
 #endif
   gl_Position = place(viewMatrix * world());
 }`,
@@ -241,8 +304,8 @@ void main() {
 export const FAR = 64;
 /** uPass は 0 が不透明なもの、1 が半透明なもの。uNumber は構造の番号で、骨盤の面では、代わりに頂点の番号を使う */
 export interface Trace { uPass: IUniform<number>; uNumber: IUniform<number>; uSolid: IUniform<number> }
-export const traceMaterial = (lift: number, uMix: IUniform<number>, trace: Trace, marked: boolean): RawShaderMaterial => new RawShaderMaterial({
-  glslVersion: GLSL3, side: DoubleSide, defines: { ...raised(lift), ...(marked ? { MARK: '' } : {}) }, uniforms: { uMix, ...trace },
+export const traceMaterial = (o: Build, light: Light, trace: Trace): RawShaderMaterial => new RawShaderMaterial({
+  glslVersion: GLSL3, side: DoubleSide, defines: built(o), uniforms: { ...shaping(light, o), ...trace },
   vertexShader: `precision highp float; out float vFar;
 #ifdef MARK
 in float number; in vec4 mark; flat out float vNumber; flat out float vSolid;

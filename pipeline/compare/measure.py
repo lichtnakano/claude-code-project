@@ -1,4 +1,4 @@
-"""V20（before/）、V21（out/）、実写の同じ組織を、同じ縮尺で切り出して比べる。
+"""V20（before/）、V22（out/）、実写の同じ組織を、同じ縮尺で切り出して比べる。
 
 組織ごとに 1 辺 2.5 cm（採取範囲の狭い組織は 0.8〜1.6 cm）の区画を選び、60 画素/cm にそろえて次の 3 つを測る。
   色調　　カメラの階調を戻した光の比（赤・緑・青）の中央値を、同じ明るさの画面の色に直したときの、色差 ΔE*ab
@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = HERE / "out"
 SCALE = 60
+FOV = 70  # 画面の短い辺が見込む角度（src/scene/scope.ts と同じ）
 LUMA = np.array([0.0722, 0.7152, 0.2126], np.float32)
 BANDS = [(1.5, 4.5), (4.5, 13.0), (13.0, 40.0)]
 SIDE = {"muscle": 1.6, "areolar": 1.4, "vessel": 0.8}
@@ -103,7 +104,7 @@ def main():
     for v in views:
         ids = cv2.imread(str(OUT / f"{v['id']}_id.png"))
         far = ids[..., 1].astype(np.float32) + ids[..., 0].astype(np.float32) / 255
-        lens = ids.shape[0] / 2 / np.tan(np.radians(v["view"]["fov"] / 2))
+        lens = ids.shape[0] / 2 / np.tan(np.radians(FOV / 2))
         shots.append((v.get("tissue"), cv2.imread(str(HERE / "before" / f"{v['id']}.jpg")), cv2.imread(str(OUT / f"{v['id']}.png")), ids[..., 2], lens / np.maximum(far, 1)))
     report = {}
     for t, name in enumerate(names, 1):

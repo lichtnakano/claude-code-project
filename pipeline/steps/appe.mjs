@@ -1,7 +1,7 @@
 // 虫垂切除術：虫垂間膜と虫垂動脈の切離、虫垂根部の結紮と切離、切除後の断端
 import { COLOR, Stage, add, along, at, cap, clip, cross, divide, dot, len, merge, pinch, score, sear, size, spine, sub, tie, unit } from './stage.mjs';
 
-/** 虫垂間膜を展開した視野の視点（クリップと結び目の向きの基準） */
+/** 虫垂間膜を展開した視野の視点（結び目の向きの基準） */
 const EYE = [-4.33, 8.22, 8.04];
 /** 虫垂間膜の面の向き */
 const SHEET = unit([0.06, 0.88, -0.47]);
@@ -27,7 +27,6 @@ export function appe(base) {
   const sheet = S.take('mesoappendix', 'fan'), wide = (p) => { const t = Math.max(0, Math.min(1, dot(sub(p, A), u) / long)); return 0.5 + t * (0.36 - 0.5); }, off = (p) => toTip * dot(sub(p, A), side);
   const part = (sign) => { const f = Array.from({ length: size(sheet) }, (_, i) => { const p = at(sheet.P[0], i); return sign * off(p) - wide(p); }), q = score(sheet, f, [0.06, 0.16]), { mesh, rim } = clip(q, q.tag); return cap(sear(mesh), rim, side.map((v) => -sign * toTip * v), { edge: COLOR.char, core: COLOR.pale }); };
   S.drop('mesoappendix', 'vessel', 'tied', 'done').put('mesoappendix', part(-1), cut).put('mesoappendix', part(1), held);
-  const ends = divide(vessel, course, { cut: 2.25, gap: 0.56, clips: [2.68], front: SHEET, clipSize: { long: 0.55, gap: 0.05, r: 0.045 } });
-  S.drop('appendicularArtery', 'vessel', 'tied', 'done').put('appendicularArtery', ends.far, cut).put('clip', ends.farClips, cut).put('appendicularArtery', ends.near, held);
-  S.drop('graspMesoappendix', 'done');
+  const ends = divide(vessel, course, { cut: 2.25, gap: 0.56, seals: [1.9, 2.6], front: SHEET, end: { edge: COLOR.char, core: COLOR.char } });
+  S.drop('appendicularArtery', 'vessel', 'tied', 'done').put('appendicularArtery', ends.far, cut).put('appendicularArtery', ends.near, held);
 }

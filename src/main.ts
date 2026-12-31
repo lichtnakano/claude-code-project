@@ -1,10 +1,10 @@
 // 画面の切り替え。タイトル画面は本体だけで動き、3D の処理は、モードを選んだときに読み込む。
 import { find } from './ui/dom.ts';
+import type { Monitor } from './ui/monitor.ts';
 import { nameOf, routeOf, type Route } from './ui/route.ts';
-import type { Scope } from './ui/scope.ts';
 import { Title } from './ui/title.ts';
 
-let route = routeOf(''), scope: Scope | null = null;
+let route = routeOf(''), monitor: Monitor | null = null;
 const title = new Title((mode, procedure) => { move({ mode, procedure, step: 0 }); });
 
 async function show(next: Route): Promise<void> {
@@ -12,17 +12,17 @@ async function show(next: Route): Promise<void> {
   document.body.dataset.mode = next.mode;
   if (next.mode === 'title') {
     title.choose(next.procedure);
-    scope?.leave();
+    monitor?.leave();
     document.body.dataset.ready = 'title';
     return;
   }
-  if (!scope) {
+  if (!monitor) {
     const status = find('#status', HTMLElement);
     delete document.body.dataset.ready;
     status.textContent = '読み込み中';
     try {
-      const { Scope } = await import('./ui/scope.ts');
-      scope ??= new Scope((step) => { move({ ...route, step }, true); });
+      const { Monitor } = await import('./ui/monitor.ts');
+      monitor ??= new Monitor((step) => { move({ ...route, step }, true); });
     } catch (e) {
       status.textContent = '3D を表示できませんでした。ページを読み込み直してください';
       console.error(e);
@@ -30,7 +30,7 @@ async function show(next: Route): Promise<void> {
     }
     if (route !== next) return;      // 待つ間に、別の画面へ移っていた
   }
-  await scope.show(next);
+  await monitor.show(next);
 }
 
 /** 画面を移り、URL の # 以降にも残す。手順の移動（replace）では、戻るボタンの履歴を増やさない */

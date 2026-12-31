@@ -12,12 +12,14 @@ export class Cavity {
   private readonly size: [number, number, number];
   /** 0：行けない、1：行ける */
   private readonly open: Uint8Array;
+  /** 面のある升目 */
+  private readonly solid: Uint8Array;
 
   constructor(walls: readonly Wall[], step: number, eye: Vec3) {
     const high = [-Infinity, -Infinity, -Infinity], scale = step / CELL, { low } = this;
     for (const { position: p } of walls) for (let i = 0; i < p.length; i += 4) for (let k = 0; k < 3; k++) { const v = p[i + k]! * scale; if (v < low[k]!) low[k] = v; if (v > high[k]!) high[k] = v; }
     for (let k = 0; k < 3; k++) low[k] = Math.floor(low[k]!) - 2;
-    const [nx, ny, nz] = (this.size = high.map((v, k) => Math.ceil(v) - low[k]! + 3) as [number, number, number]), wall = new Uint8Array(nx * ny * nz);
+    const [nx, ny, nz] = (this.size = high.map((v, k) => Math.ceil(v) - low[k]! + 3) as [number, number, number]), wall = (this.solid = new Uint8Array(nx * ny * nz));
     // 面を升目に写す。三角形を、一辺が升目の 0.7 倍より短くなるまで分けて、点を打つ
     for (const { index, position: p } of walls) for (let t = 0; t < index.length; t += 3) {
       const a = 4 * index[t]!, b = 4 * index[t + 1]!, c = 4 * index[t + 2]!, ax = p[a]! * scale - low[0], ay = p[a + 1]! * scale - low[1], az = p[a + 2]! * scale - low[2];
@@ -43,6 +45,12 @@ export class Cavity {
   holds({ x, y, z }: Pick<Vector3, 'x' | 'y' | 'z'>): boolean {
     const [nx, ny, nz] = this.size, [i, j, k] = [x, y, z].map((v, q) => Math.floor(v / CELL - this.low[q]!)) as [number, number, number];
     return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && this.open[(k * ny + j) * nx + i] === 1;
+  }
+
+  /** 面のない升目か（鏡筒の途中の点を調べるのに使う） */
+  free({ x, y, z }: Pick<Vector3, 'x' | 'y' | 'z'>): boolean {
+    const [nx, ny, nz] = this.size, [i, j, k] = [x, y, z].map((v, q) => Math.floor(v / CELL - this.low[q]!)) as [number, number, number];
+    return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && this.solid[(k * ny + j) * nx + i] === 0;
   }
 
   /** もとの視点の升目。面のすぐ近くにあるときは、2 cm 以内でいちばん近い、塞がっていない升目 */

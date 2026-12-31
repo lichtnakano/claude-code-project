@@ -11,8 +11,6 @@ export const PACKS = {
     deep: [...TRUNK, ...ILIAC, ...PELVIC_WALL, 'sma', 'smv', 'ileocolicArtery', 'appendicularArtery', 'rightColicArtery', 'rightColicVein', 'ureterR', 'testicularArteryR', 'testicularVeinR', 'vasR', 'kidneyR', 'bladder'] },
   tapp: { states: ['rest', 'base', 'open'], landmarks: {},
     deep: [...TRUNK, ...ILIAC, ...PELVIC_WALL, ...both('testicularArtery', 'testicularVein', 'vas', 'ureter'), 'bladder'] },
-  sigm: { states: ['rest', 'base', 'open'], landmarks: {},
-    deep: [...TRUNK, ...ILIAC, ...PELVIC_WALL, 'ima', 'imv', 'leftColicArtery', 'superiorRectalArtery', 'sigmoidArteries', 'sigmoidVeins', 'marginalArtery', ...both('ureter', 'testicularArtery', 'testicularVein'), 'kidneyL', 'bladder'] },
   tlh: { states: ['rest', 'base', 'lift', 'back', 'side'], landmarks: {},
     deep: [...TRUNK, ...ILIAC, ...PELVIC_WALL, ...both('ureter'), 'ima', 'superiorRectalArtery', 'bladder'] },
 };

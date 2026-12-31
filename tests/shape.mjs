@@ -4,20 +4,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { surfaceGrid } from '../pipeline/geometry/near.mjs';
 import { OVARIAN, ROUND } from '../pipeline/steps/tlh.mjs';
+import { PROCEDURES } from '../src/procedures/index.ts';
 import { unpack } from '../src/scene/codec.ts';
+import { CANNULA } from '../src/scene/forge.ts';
 import { bent, faceNormals, strays, twins } from '../src/scene/normals.ts';
 
 const PACKS = path.join(import.meta.dirname, '../packs'), VIEWS = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../geometry/viewpoints.json'), 'utf8')), only = process.argv.slice(2);
 /** 縁の全長が、相手の面からこの距離（cm）に収まるべきつなぎ目 */
 const SEAMS = [
   ['stomach', ['duodenum'], 0.02], ['duodenum', ['stomach'], 0.02],                                                 // 胃と十二指腸の境目
-  ['pelvisOpen', ['pelvis', 'retroperitoneum'], 0.15],                                                              // 腹膜を開いた範囲と、まわりの腹膜（S 状結腸の開窓では、まわりの腹膜の下へ 0.1 cm まで沈めてある）
+  ['pelvisOpen', ['pelvis', 'retroperitoneum'], 0.15],                                                              // 腹膜を開いた範囲と、まわりの腹膜（まわりの腹膜の下へ、0.1 cm まで沈めた所がある）
   ['pelvis', ['pelvisOpen', 'abdominalWall', 'retroperitoneum'], 0.3], ['retroperitoneum', ['abdominalWall', 'pelvis', 'pelvisOpen'], 0.3],      // 腹腔を囲む面どうし（少しずれて重なる）
   ...['taeniaLibera', 'taeniaOmental', 'taeniaMesocolic'].map((id) => [id, ['cecum', 'ascendingColon', 'transverseColon', 'descendingColon', 'sigmoidColon'], 0.3]),      // 結腸ひもと結腸
 ];
 
 /** 靱帯を切った所。断端の下に隠した面の縁があるので、ここから 1.4 cm 以内は、つなぎ目として調べない（すき間が見えないことは holes.cjs で確かめる） */
 const CUTS = { tlh: [ROUND.right, ROUND.left, OVARIAN] };
+/** p が、トロッカーの孔の縁にあるか。孔はカニューレがふさぐので、つなぎ目として調べない（孔の寸法は anatomy.mjs で確かめる） */
+const pierced = (id, p) => PROCEDURES.find((q) => q.id === id).ports.some(({ at, inward, size }) => { const v = p.map((x, k) => x - at[k]), l = Math.hypot(...inward), along = v.reduce((n, x, k) => n + (x * inward[k]) / l, 0); return Math.abs(along) < 1 && Math.abs(Math.sqrt(Math.max(0, v.reduce((n, x) => n + x * x, 0) - along * along)) - CANNULA[size].outer) < 0.05; });
 
 /** ひと続きに見えるべき面の組。手前にある側の縁で、相手の面との法線の差（度）と明るさの差（%）を測り、95 パーセンタイルが上限を超えないこと */
 const SMOOTH = [['abdominalWall', 'retroperitoneum', 'pelvis'], ['stomach', 'duodenum']], TILT = 15, SHADE = 10;
@@ -46,7 +50,7 @@ for (const f of fs.readdirSync(PACKS)) {
         // 作図で継ぎ足した、同じ構造の別の面も相手に数える
         const others = here.filter((q) => q !== m && (q.head.id === id || partners.includes(q.head.id))), P = cm(m); if (!others.length) continue;
         const grid = surfaceGrid(others.map((q) => ({ id: q.head.id, pos: cm(q), idx: q.index })), 0.6);
-        for (const [a, b] of rim(m, twin.get(m))) for (const t of [0.25, 0.75]) { const p = [0, 1, 2].map((k) => P[3 * a + k] * (1 - t) + P[3 * b + k] * t); if (CUTS[file.id]?.some((c) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < 1.4)) continue; const d = grid.distance(...p, '', 0.6); if (d > (wide.get(id)?.d ?? -1)) wide.set(id, { d, limit, where: `${state}、${p.map((v) => v.toFixed(1)).join(' ')}` }); }
+        for (const [a, b] of rim(m, twin.get(m))) for (const t of [0.25, 0.75]) { const p = [0, 1, 2].map((k) => P[3 * a + k] * (1 - t) + P[3 * b + k] * t); if (pierced(file.id, p) || CUTS[file.id]?.some((c) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < 1.4)) continue; const d = grid.distance(...p, '', 0.6); if (d > (wide.get(id)?.d ?? -1)) wide.set(id, { d, limit, where: `${state}、${p.map((v) => v.toFixed(1)).join(' ')}` }); }
       }
     }
   }

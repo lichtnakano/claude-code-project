@@ -1,7 +1,7 @@
 // 画面に写っている構造を調べる。画面を STEP 分の 1 に縮めて、色の代わりに構造の番号と距離を描き、読み取る。名札の位置を決めるために使う。
 import { NearestFilter, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
-import { FAR } from './material.ts';
-import { TRACE_LAYER, type Model } from './pack.ts';
+import { FAR, TRACE_LAYER } from './material.ts';
+import type { Model } from './pack.ts';
 import { Probe } from './probe.ts';
 
 /** 1 画素が受け持つ画面の幅（px） */

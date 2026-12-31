@@ -19,9 +19,6 @@ function rawSurface(m, f, high) {
   return pose(q, 0, (p, i) => add(p, at(q.N, i), high), (_, p, i) => { const a = noise(p, 3.1), b = noise([p[1], p[2], p[0]], 7.3), c = noise([p[2], p[0], p[1]], 5.2); return mix(mix(mix(mix(PLATE, PALE, ease(-0.2, 0.7, c)), LIVER, 0.85 * ease(0.05, 0.7, a)), CHAR, 0.8 * ease(0.5, 0.95, b)), LIVER, 0.7 * (1 - ease(0, 0.16, deep[i]))); });
 }
 
-/** 器具を、腹壁の挿入点（先端から reach cm）を支点に、先端が from から to へ移るように動かす */
-function aim(m, from, to, tail, reach = 15) { const v = unit(sub(from, tail)), port = add(from, v, -reach), w = unit(sub(to, port)), a = cross(v, w), r = Math.asin(Math.min(1, len(a))), go = sub(to, add(port, w, reach)); return pose(m, 0, (p) => add(spin(p, port, unit(a), r), go)); }
-
 /** Rouvière 溝の天井と S4 の基部（肝十二指腸間膜の上端に接する所）を結ぶ線。EYE から見える面の上に引く */
 const S4 = [-1.64, 5.95, -13.79];
 
@@ -48,7 +45,6 @@ export function chole(base) {
   // 胆嚢管リンパ節は、動脈の切離線の手前から、胆嚢の側へよける
   const node = S.take('cysticNode', 'cvs'), c = Array.from({ length: size(node) }, (_, i) => at(node.P[0], i)).reduce((t, p) => add(t, p, 1 / size(node)), [0, 0, 0]), o = along(trunk, 2.62).o, shift = add(sub(o, c), [-0.05, -0.28, 0.3]), aside = pose(node, 0, (p) => add(p, shift));
   S.drop('cysticNode', 'artery', 'duct', 'bed', 'done').put('cysticNode', both(aside), { artery: 0, duct: 0, bed: 1 });
-  const hold = S.take('graspInfundibulum', 'cvs'), tip = [-6.35, 5.62, -9.8]; S.drop('graspFundus', 'done').drop('graspInfundibulum', 'bed', 'done').put('graspInfundibulum', { ...aim(hold, tip, swing(tip), [-13.85, 19.63, 9.64]), uv: null }, { bed: 0 });
 }
 
 /** 胆嚢を挙上した状態に、安全線（R4U 線）と、漿膜の切開線を引く。切開線は、胆嚢の頸部を横切り、体部の内側縁に沿って底部の側へ向かう */

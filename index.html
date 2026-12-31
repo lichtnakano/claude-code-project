@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>LAP VIEW</title>
-<meta name="claude:search" content="腹腔鏡手術の解剖と手順を学ぶ 3D 教材。胆嚢摘出術、虫垂切除術、鼠径ヘルニア修復術（TAPP）、S状結腸切除術、子宮全摘術の 5 術式。手順を順に見るガイドモードと、視点と臓器の表示を自由に変えるフリーモードがある。暗い画面に、内視鏡で見た腹腔内の立体像を大きく出す。">
+<meta name="claude:search" content="腹腔鏡手術の解剖と手順を学ぶ 3D 教材。胆嚢摘出術、虫垂切除術、鼠径ヘルニア修復術（TAPP）、子宮全摘術の 4 術式。手順を順に見るガイドモードと、臍部の 30°斜視鏡を自由に動かすフリーモードがある。トロッカーを通した鉗子の動きと、組織の変化を連続して見せる。暗い画面に、内視鏡で見た腹腔内の立体像を大きく出す。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1113">
 <link rel="stylesheet" href="./src/ui/styles.css">
@@ -20,13 +20,13 @@
   <div id="list" role="radiogroup" aria-label="術式"></div>
   <div id="modes">
     <button id="guide" type="button">ガイドモード<small>手順を順に見る</small></button>
-    <button id="free" type="button">フリーモード<small>自由に観察する</small></button>
+    <button id="free" type="button">フリーモード<small>30°斜視鏡を動かす</small></button>
   </div>
 </main>
 
 <section id="scope" aria-label="腹腔鏡の視野">
   <div id="field">
-    <canvas id="view" aria-label="ドラッグで回転、ホイールかピンチで拡大、2 本指か右ドラッグで平行移動"></canvas>
+    <canvas id="view" aria-label="ドラッグで鏡筒の首振り、ホイールかピンチで挿入と引き抜き、右ドラッグか 2 本指のひねりで光学軸の回転"></canvas>
     <img id="cover" alt="">
     <svg id="leads" aria-hidden="true"></svg>
     <div id="tags"></div>
@@ -36,6 +36,7 @@
       <button id="again" type="button" hidden>もう一度読み込む</button>
     </div>
     <button id="back" type="button" aria-label="タイトルへ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="dial" role="slider" tabindex="0" aria-label="光学軸の回転" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0"><i></i></div>
   </div>
   <div id="guide-bar" class="bar">
     <div id="marks" aria-hidden="true"></div>
@@ -68,7 +69,7 @@
     <h3>臓器の形</h3>
     <p><a href="https://www.z-anatomy.com/" target="_blank" rel="noopener">Z-Anatomy</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener">CC BY-SA 4.0</a>）と、BodyParts3D, © The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan（<a href="https://creativecommons.org/licenses/by-sa/2.1/jp/" target="_blank" rel="noopener">CC BY-SA 2.1 JP</a>）の形を、間引き・平滑化・変形して使っています。この 3D データにも、同じ条件（CC BY-SA）が及びます。</p>
     <h3>作図</h3>
-    <p>「作図」と付いた構造は、元のデータに形がないため、周囲との位置関係から描いたものです。切開線、クリップ、糸、メッシュも作図です。</p>
+    <p>「作図」と付いた構造は、元のデータに形がないため、周囲との位置関係から描いたものです。切開線、クリップ、糸、メッシュ、トロッカー、鉗子と、手順の間の組織の動きも作図です。</p>
     <h3>組織の表面</h3>
     <p>大腸・直腸手術の公開画像 DSAD（<a href="https://doi.org/10.1038/s41597-022-01719-2" target="_blank" rel="noopener">Carstens M, et al. Sci Data 2023;10(1):3</a>、<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">CC BY 4.0</a>）から、反射と照明むらを除いて作りました。</p>
     <h3>手順の根拠にした文献</h3>

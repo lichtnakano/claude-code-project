@@ -20,4 +20,4 @@
 
 `LAP_VIEW_v18_比較_v17とv18.png` の右端の列にある Version 17 の腎臓は、Lissie Cowley 作のモデル（[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.ja)）を描いたものである。Version 18 では BodyParts3D のモデルに差し替えた。
 
-[`plans/`](plans/) には、Version 21 の実装計画と画面の見本、手順の視野のもとになる Version 20 の視点の一覧（`v21_views.json`）を置いた。
+[`plans/`](plans/) には、[Version 22 の実装計画](plans/LAP_VIEW_v22_実装計画.md)と試作の図、Version 21 の実装計画と画面の見本、手順の視野のもとになる Version 20 の視点の一覧（`v21_views.json`）を置いた。

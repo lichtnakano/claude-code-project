@@ -1,6 +1,6 @@
 {
   "name": "lap-view",
-  "version": "21.0.0",
+  "version": "22.0.0",
   "private": true,
   "description": "腹腔鏡手術の解剖と手順を学ぶ 3D 教材",
   "type": "module",
