@@ -11,8 +11,8 @@ const APPROACH = 0.3, ALONE = 0.75;
 const INTRO = 1.9;
 /** 組織へ近づくときと、開閉を繰り返すときの、ジョーの開き（度） */
 const WIDE = 42, BEAT = 30;
-/** 器具が空中を動くときに、ポートの側へ引く高さ（動く距離に対する割合）。途中の組織をよける */
-const HOP = 0.12;
+/** 器具が空中を動くときに、ポートの側へ引く高さ（動く距離に対する割合）。途中の組織をよける。短い動き（NEAR cm 未満）では引かない */
+const HOP = 0.12, NEAR = [0.8, 2.5] as const;
 /** つまんだ組織の頂点より、ジョーの先が奥へ入る深さ（引き上げる高さに対する割合） */
 const DEEP = 0.75;
 
@@ -39,7 +39,7 @@ interface Stand {
 }
 
 /** 手順か、手順の間の場面 */
-interface Cue { at: number; state: string; /** 前の場面からここまでのうち、組織が動きはじめる所 */ from: number; stands: Map<PortId, Stand> }
+interface Cue { at: number; state: string; /** 前の場面からここまでのうち、組織が動きはじめる所 */ from: number; stands: Map<PortId, Stand>; /** この場面を通り過ぎて、次の場面まで続けて動く器具のポート */ pass: readonly PortId[] }
 
 /** 場面と場面の間 */
 interface Span { a: Cue; b: Cue; /** 組織の動きの、始めと終わりの速さ */ slope: [number, number]; acts: Map<PortId, (r: number, t: number) => Act> }
@@ -61,14 +61,14 @@ export class Flow {
         const wait = key.from ?? (i ? 0 : first(key.state ?? state));
         state = key.state ?? state;
         tools = [...tools.filter((h) => !key.out?.includes(h.port) && !key.tools?.some((q) => q.port === h.port)).map(carry), ...(key.tools ?? [])];
-        this.add(k - 1 + key.s, state, tools, wait);
+        this.add(k - 1 + key.s, state, tools, wait, key.pass);
       });
       this.add(k, step.state, step.tools, k ? from ?? (keys.length ? 0 : first(step.state)) : 0);
     });
     const { cues } = this, moving = cues.slice(1).map((b, i) => model.moves(cues[i]!.state, b.state)), long = cues.slice(1).map((b, i) => (b.at - cues[i]!.at) * (1 - b.from));
     // 続けて動く区間の境目では、前後の区間の速さをそろえ、組織を止めない。手順では必ず止まる
     const speed = cues.map(({ at }, i) => (Number.isInteger(at) || !moving[i - 1] || !moving[i] || cues[i + 1]!.from > 0 ? 0 : 2 / (long[i - 1]! + long[i]!)));
-    cues.slice(1).forEach((b, i) => { const a = cues[i]!, span: Span = { a, b, slope: [Math.min(3, speed[i]! * long[i]!), Math.min(3, speed[i + 1]! * long[i]!)], acts: new Map() }; for (const { id } of procedure.ports) span.acts.set(id, this.act(id, a, b)); this.spans.push(span); });
+    cues.slice(1).forEach((b, i) => { const a = cues[i]!, span: Span = { a, b, slope: [Math.min(3, speed[i]! * long[i]!), Math.min(3, speed[i + 1]! * long[i]!)], acts: new Map() }; for (const { id } of procedure.ports) span.acts.set(id, this.course(id, i)); this.spans.push(span); });
   }
 
   /** 位置 k から k + 1 への標準の時間（秒） */
@@ -94,9 +94,16 @@ export class Flow {
     return new Map([...(next ?? last)!.acts].map(([id, f]) => [id, next ? f(0, 0) : f(1, 1)]));
   }
 
-  private add(at: number, state: string, tools: readonly Hold[], from: number): void {
+  private add(at: number, state: string, tools: readonly Hold[], from: number, pass: readonly PortId[] = []): void {
     const before = this.cues.at(-1)?.stands;
-    this.cues.push({ at, state, from, stands: new Map(tools.map((h) => [h.port, this.stand(h, state, before?.get(h.port))])) });
+    this.cues.push({ at, state, from, pass, stands: new Map(tools.map((h) => [h.port, this.stand(h, state, before?.get(h.port))])) });
+  }
+
+  /** ポート id の器具の、i 番目の区間での動き。通り過ぎる場面では止めずに、前後の区間をまとめて 1 つの動きにする */
+  private course(id: PortId, i: number): (r: number, t: number) => Act {
+    const { cues } = this, stop = (c: Cue): boolean => !c.pass.includes(id), a = cues[i]!, b = cues[i + 1]!, first = cues.slice(0, i + 1).findLast(stop)!, last = cues.slice(i + 1).find(stop)!, f = this.act(id, first, last);
+    if (first === a && last === b) return f;
+    return (r) => { const x = (a.at + r * (b.at - a.at) - first.at) / (last.at - first.at); return f(x, ease(0, 1, x)); };
   }
 
   private stand(hold: Hold, state: string, before: Stand | undefined): Stand {
@@ -177,5 +184,5 @@ function swing(port: Vector3, a: Vector3, b: Vector3, g: number, hop: number): V
   if (g <= 0) return a.clone();
   if (g >= 1) return b.clone();
   const u = a.clone().sub(port), v = b.clone().sub(port), p = u.length(), q = v.length();
-  return u.divideScalar(p).lerp(v.divideScalar(q), g).normalize().multiplyScalar(mix(p, q, g) - hop * a.distanceTo(b) * Math.sin(Math.PI * g)).add(port);
+  return u.divideScalar(p).lerp(v.divideScalar(q), g).normalize().multiplyScalar(mix(p, q, g) - hop * ease(...NEAR, a.distanceTo(b)) * a.distanceTo(b) * Math.sin(Math.PI * g)).add(port);
 }

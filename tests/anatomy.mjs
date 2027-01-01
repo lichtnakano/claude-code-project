@@ -35,8 +35,8 @@ function pieces(list) { const left = points(list), sets = []; while (left.length
 function rim({ pos, idx }) { const name = (i) => [0, 1, 2].map((k) => Math.round(pos[3 * i + k] * 1e3)).join(), count = new Map(); for (let i = 0; i < idx.length; i++) { const a = idx[i], b = idx[i % 3 === 2 ? i - 2 : i + 1], key = [name(a), name(b)].sort().join(' '); count.set(key, { n: (count.get(key)?.n ?? 0) + 1, a }); } return [...count.values()].filter((e) => e.n === 1).map(({ a }) => Array.from(pos.subarray(3 * a, 3 * a + 3))); }
 
 const packs = await Promise.all(PROCEDURES.map((p) => load(p.id))), [chole, appe, tapp, tlh] = packs;
-const [net] = tapp('mesh', 'prosthesis'), cloth = [0, 1].map((k) => { const v = Array.from(net.idx, (i) => net.uv[2 * i + k] * UV_STEP); return Math.max(...v) - Math.min(...v); }), hem = rim(net);
-const cooper = tapp('open', 'cooperLig'), tacks = pieces(tapp('mesh', 'tack')), low = tacks.filter((t) => Math.min(...reach(t, cooper)) < 0.3).flat(), high = tacks.filter((t) => Math.min(...reach(t, cooper)) >= 0.3).flat(), from = (list, ...names) => Math.min(...reach(list, tapp('open', ...names)));
+const [net] = tapp('fixed', 'prosthesis'), cloth = [0, 1].map((k) => { const v = Array.from(net.idx, (i) => net.uv[2 * i + k] * UV_STEP); return Math.max(...v) - Math.min(...v); }), hem = rim(net);
+const cooper = tapp('mpo', 'cooperLig'), tacks = pieces(tapp('fixed', 'tack')), low = tacks.filter((t) => Math.min(...reach(t, cooper)) < 0.3).flat(), high = tacks.filter((t) => Math.min(...reach(t, cooper)) >= 0.3).flat(), from = (list, ...names) => Math.min(...reach(list, tapp('mpo', ...names)));
 const bile = chole('duct', 'commonBileDuct', 'commonHepaticDuct'), safe = points(chole('lift', 'safetyLine'));
 /** 盲腸の側に残した虫垂の、盲腸の壁からの距離。切り離した虫垂は、トロッカーから引き出したあとの形で入っているので、除く */
 const stump = pieces(appe('done', 'appendix')).map((p) => reach(p, appe('done', 'ascendingColon'))).reduce((a, b) => (Math.min(...a) < Math.min(...b) ? a : b));
@@ -55,7 +55,7 @@ const CHECKS = [
   ['胆嚢摘出術', '胆嚢管のクリップ〜総胆管・総肝管', gap(chole('duct', 'clip'), bile), 0.4, null, '総胆管・総肝管に掛けない'],
   ['胆嚢摘出術', '漿膜切開線の、R4U 線から腹側への隔たり', Math.min(...points(chole('lift', 'incisionLine')).map((p) => p[1] - safe.reduce((a, b) => (apart(b, p) < apart(a, p) ? b : a))[1])), 0.3, null, 'R4U 線より腹側で切る（Wakabayashi 2018）'],
   ['虫垂切除術', '盲腸の壁〜虫垂断端の先', Math.max(...stump), null, 0.5, 'Manatakis 2019'],
-  ['TAPP', '腹膜切開線〜内鼠径輪', gap(tapp('base', 'incisionLine'), tapp('open', 'deepRing')), 4, null, 'Furtado 2019'],
+  ['TAPP', '腹膜切開線（縫合線）〜内鼠径輪', gap(tapp('closed', 'suture'), tapp('mpo', 'deepRing')), 4, null, 'Furtado 2019'],
   ['TAPP', 'メッシュの横幅', cloth[0], 15, null, 'HerniaSurge 2018'],
   ['TAPP', 'メッシュの縦幅', cloth[1], 10, null, 'HerniaSurge 2018'],
   ['TAPP', 'メッシュの縁〜内鼠径輪', from(hem, 'deepRing'), 3, null, 'Furtado 2019'],

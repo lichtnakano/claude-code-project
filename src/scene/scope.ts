@@ -1,7 +1,7 @@
 // 臍部のポートを支点とする 30°斜視鏡。視野は、鏡筒の左右の向き、背側への傾き、挿入の深さ、光学軸の回転の 4 つの値だけで決まる。
 // 利用者の操作も、この 4 つの値を変えるだけなので、支点から外れたり、視線の 30°が崩れたりする状態は表せない。
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
-import type { Pose } from '../types.ts';
+import type { Pose, Procedure } from '../types.ts';
 
 /** 支点（臍部のポート。cm）と、鏡筒の軸に対する視線の傾き */
 export const UMBILICUS = new Vector3(0, 13.4, 0), LENS = Math.PI / 6;
@@ -32,23 +32,33 @@ export function sightline(p: Pose): Sightline {
   return { eye: UMBILICUS.clone().addScaledVector(axis, p.depth), axis, view, up: Y.clone().lerp(above, smooth(53, 76, steep)).normalize() };
 }
 
-/** 規定の姿勢を順に通る、なめらかな経路。どの値も、前後の手順の値の間から外れない（区分的な 3 次式） */
+/** 規定の姿勢を順に通る、なめらかな経路。どの値も、前後に通る値の間から外れない（区分的な 3 次式） */
 export class Path {
-  private readonly at: number[][];
-  private readonly slope: number[][];
+  /** 4 つの値それぞれの、通る位置、値、傾き */
+  private readonly lines: { at: number[]; value: number[]; slope: number[] }[];
 
-  constructor(poses: readonly Pose[]) {
-    this.at = KEYS.map((k) => { const v: number[] = []; for (const p of poses) v.push(k === 'yaw' || k === 'spin' ? near(p[k], v.at(-1) ?? p[k]) : p[k]); return v; });
-    this.slope = this.at.map((v) => v.map((_, i) => { const a = i ? v[i]! - v[i - 1]! : 0, b = i < v.length - 1 ? v[i + 1]! - v[i]! : 0; return a * b > 0 ? (2 * a * b) / (a + b) : 0; }));
+  /** poses は位置 0、1、2…で通る姿勢、ways は途中の位置 at で通る値 */
+  constructor(poses: readonly Pose[], ways: readonly ({ at: number } & Partial<Pose>)[] = []) {
+    this.lines = KEYS.map((k) => {
+      const knots = [...poses.map((p, i) => [i, p[k]] as const), ...ways.flatMap((w) => (w[k] === undefined ? [] : [[w.at, w[k]] as const]))].sort((a, b) => a[0] - b[0]), at = knots.map(([u]) => u), value: number[] = [];
+      for (const [, v] of knots) value.push(k === 'yaw' || k === 'spin' ? near(v, value.at(-1) ?? v) : v);
+      const slope = value.map((v, i) => { const h = at[i]! - (at[i - 1] ?? 0), g = (at[i + 1] ?? 0) - at[i]!, a = i ? (v - value[i - 1]!) / h : 0, b = i < value.length - 1 ? (value[i + 1]! - v) / g : 0; return a * b > 0 ? (3 * (h + g)) / ((2 * g + h) / a + (g + 2 * h) / b) : 0; });
+      return { at, value, slope };
+    });
   }
 
   /** 位置 u（0 が最初の姿勢）での姿勢 */
   pose(u: number): Pose {
-    const last = this.at[0]!.length - 1, k = MathUtils.clamp(Math.floor(u), 0, Math.max(0, last - 1)), t = MathUtils.clamp(u - k, 0, 1), t2 = t * t, t3 = t2 * t;
-    const [yaw, pitch, depth, spin] = this.at.map((v, i) => { const a = v[k]!, b = v[Math.min(last, k + 1)]!, m = this.slope[i]!; return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * m[k]! + (3 * t2 - 2 * t3) * b + (t3 - t2) * m[Math.min(last, k + 1)]!; }) as [number, number, number, number];
+    const [yaw, pitch, depth, spin] = this.lines.map(({ at, value, slope }) => {
+      const k = Math.max(0, Math.min(at.length - 2, at.findLastIndex((v) => v <= u))), j = Math.min(at.length - 1, k + 1), h = Math.max(1e-9, at[j]! - at[k]!), t = MathUtils.clamp((u - at[k]!) / h, 0, 1), t2 = t * t, t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * value[k]! + (t3 - 2 * t2 + t) * h * slope[k]! + (3 * t2 - 2 * t3) * value[j]! + (t3 - t2) * h * slope[j]!;
+    }) as [number, number, number, number];
     return { yaw, pitch, depth, spin };
   }
 }
+
+/** 術式の規定の経路。位置 0 が、始めに映すトロッカー、k + 1 が、手順 k の規定視野 */
+export const route = ({ intro, steps, moves }: Procedure, tall: boolean): Path => new Path([intro.pose, ...steps.map((s) => (tall ? s.tall : undefined) ?? s.pose)], moves.flatMap(({ way = [] }, k) => way.map(({ s, ...pose }) => ({ at: k + 1 + s, ...pose }))));
 
 /** 鏡筒を置いてよい所か */
 export type Room = (s: Sightline, depth: number) => boolean;

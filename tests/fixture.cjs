@@ -56,6 +56,6 @@ const test = base.extend({
 const apart = (a, b) => a.pixels.reduce((s, v, i) => s + Math.abs(v - b.pixels[i]), 0) / a.pixels.length;
 
 /** 遷移まで作り終えた術式。ほかの術式の遷移は、測った値を表示するだけにする */
-const MOVED = ['chole', 'appe'];
+const MOVED = ['chole', 'appe', 'tapp'];
 
 module.exports = { test, expect, PROCEDURES, MOVED, apart };

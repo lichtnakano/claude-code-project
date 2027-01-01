@@ -223,6 +223,9 @@ void main() {
 #ifdef WEAVE
   outline = edge = 0.0;      // 布は、折れ目でも視線に平行になるので、縁取らない
 #endif
+#ifdef MARK
+  outline *= smoothstep(0.7, 1.0, glow); edge *= smoothstep(0.7, 1.0, glow);      // 部分の境目には線を引いてあるので、そのそばの縁取りは省く。細かい起伏に沿って縁取りがほつれるのを防ぐ
+#endif
   shown = mix(shown, shown * 1.15 + 0.05, glow); shown = mix(shown, ${ACCENT}, glow * max(outline, edge * 0.7) * 0.85);
   oColor = vec4(shown, alpha + (1.0 - alpha) * min(1.0, alpha * 4.0) * edge * 0.4);      // 半透明の構造は、輪郭だけを濃くして形を残す
 }`;
@@ -260,7 +263,7 @@ const shaping = ({ uMix, uGrip, uPort }: Light, { wall, held }: Build): Record<s
 
 export function surfaceMaterial(o: SurfaceOptions): RawShaderMaterial {
   const { uEnergy, uFocus, uShow, uPixel } = o.light, uniforms: Record<string, IUniform> = { uEnergy, uFocus, uShow, uPixel, ...shaping(o.light, o), ...o.tone }, defines = built(o), t = o.tissue;
-  if (o.kind === 'line' || o.kind === 'zone') return new RawShaderMaterial({ name: o.kind, glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FLAT, uniforms, defines: { ...defines, SHARE: o.kind === 'zone' ? '0.38' : '1.0' }, side: DoubleSide, transparent: true, depthWrite: false });
+  if (o.kind === 'line' || o.kind === 'zone') return new RawShaderMaterial({ name: o.kind, glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FLAT, uniforms, defines: { ...defines, SHARE: o.kind === 'zone' ? '0.2' : '1.0' }, side: DoubleSide, transparent: true, depthWrite: false });
   if (t && isTissue(o.kind)) {
     const s = SKIN[o.kind];
     Object.assign(uniforms, {

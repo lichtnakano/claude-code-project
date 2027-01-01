@@ -1,6 +1,6 @@
 // フリーモードの鏡筒の検査。ドラッグ、ホイール、2 本指の操作、光学軸の回転を、乱数で続けて与え、描画に使うカメラの行列から、
 // 臍部の支点、30°の斜視、可動域、腹腔の中にあること、鉗子に当たらないことを、操作のたびに確かめる
-const { test, expect, PROCEDURES } = require('./fixture.cjs');
+const { test, expect, PROCEDURES, MOVED } = require('./fixture.cjs');
 
 /** 乱数で与える操作の数 */
 const TIMES = 2500;
@@ -68,23 +68,56 @@ for (const p of PROCEDURES) for (const [name, hide] of [['すべての臓器', [
   });
 }
 
-test('全手順の規定視野と、ガイドモードの視野の移動が、支点と可動域の中にある', async ({ lab }) => {
-  const rows = await lab.evaluate(async () => {
-    const { engine, open, procedures, crossing, UMBILICUS, sightline } = globalThis.lab, out = [];
+for (const [shape, width, height] of [['横', 1280, 800], ['縦', 390, 844]]) test(`全手順の規定視野と、ガイドモードの視野の移動が、支点と可動域の中にある（${shape}の画面）`, async ({ lab }) => {
+  await lab.setViewportSize({ width, height });
+  const rows = await lab.evaluate(async (tall) => {
+    const { engine, open, procedures, crossing, UMBILICUS, sightline } = globalThis.lab, out = [], FINE = 40;
     for (const p of procedures) {
       await open(p.id, 0);
-      for (let i = 0; i <= 20 * (p.steps.length - 1); i++) {
-        const u = i / 20, step = p.steps[Math.round(u)];
+      for (let i = 0; i <= FINE * (p.steps.length - 1); i++) {
+        const u = i / FINE, whole = i % FINE === 0;
         engine.seek(u);
-        for (const [shape, pose] of [['横', engine.scope.pose], ...(i % 20 === 0 && step.tall ? [['縦', step.tall]] : [])]) {
-          const { eye, axis } = sightline(pose), met = pose.depth > 2.6 && crossing(UMBILICUS.clone().addScaledVector(axis, 2.6), eye), whole = i % 20 === 0, inside = !whole || engine.range().holds(eye), clear = engine.rig.clear(axis, pose.depth);
-          if (met || !inside || !clear) out.push(`${p.id} 位置 ${u}（${shape}）：${[met && `鏡筒が ${met.id} を貫く`, !inside && 'レンズが動ける範囲の外', !clear && '鉗子かカニューレに当たる'].filter(Boolean).join('、')}`);
-        }
+        const { pose } = engine.scope, { eye, axis } = sightline(pose), met = pose.depth > 2.6 && crossing(UMBILICUS.clone().addScaledVector(axis, 2.6), eye), inside = !whole || engine.range().holds(eye), clear = engine.rig.clear(axis, pose.depth);
+        const plan = (tall && p.steps[Math.round(u)].tall) || p.steps[Math.round(u)].pose, kept = !whole || Object.entries(plan).every(([k, v]) => Math.abs((((pose[k] - v) % 360) + 540) % 360 - 180) < 1e-6);
+        if (met || !inside || !clear || !kept) out.push(`${p.id} 位置 ${u}：${[met && `鏡筒が ${met.id} を貫く`, !inside && 'レンズが動ける範囲の外', !clear && '鉗子かカニューレに当たる', !kept && '規定視野と違う'].filter(Boolean).join('、')}`);
       }
     }
     return out;
-  });
+  }, shape === '縦');
   expect(rows).toEqual([]);
+});
+
+/** 規定視野で、短いドラッグ（45 px）による 4 方向の首振り、左右 30°の回転、距離を 0.7 倍・1.4 倍にする挿入・引き抜きを与え、求めた量のうち実際に動いた割合を測る */
+const freedom = async (id) => {
+  const { engine, open } = globalThis.lab, { scope } = engine, out = [], rad = Math.PI / 180;
+  const drag = (x, y) => (n) => { scope.pivot((45 * x) / n, (45 * y) / n); }, roll = (a) => (n) => { scope.roll(a / n); }, push = (k) => (n) => { scope.push(k ** (1 / n)); };
+  const acts = { 左: drag(-1, 0), 右: drag(1, 0), 上: drag(0, -1), 下: drag(0, 1), 右回し: roll(30), 左回し: roll(-30), 挿入: push(0.7), 引き抜き: push(1.4) };
+  await open(id, 0);
+  for (const [k, step] of engine.flow.procedure.steps.entries()) {
+    const row = {};
+    for (const [name, act] of Object.entries(acts)) {
+      engine.seek(k);
+      scope.home(engine.course(), true);
+      scope.measure();
+      const a = { ...scope.pose }, far = scope.distance;
+      for (let i = 0; i < 10; i++) act(10);
+      const b = scope.own ?? a, turn = Math.hypot((b.yaw - a.yaw) * Math.cos(a.pitch * rad), b.pitch - a.pitch);
+      row[name] = name === '挿入' ? Math.log(scope.distance / far) / Math.log(0.7) : name === '引き抜き' ? Math.log(scope.distance / far) / Math.log(1.4) : name.endsWith('回し') ? Math.abs(b.spin - a.spin) / 30 : turn / ((45 * 0.315 * far) / (far + a.depth));
+    }
+    scope.home(engine.course(), true);
+    out.push([step.id, row]);
+  }
+  return out;
+};
+
+for (const p of PROCEDURES) test(`${p.title}：どの手順の規定視野からも、鏡筒を動かせる`, async ({ lab }) => {
+  for (const [shape, width, height] of [['横', 1280, 800], ['縦', 390, 844]]) {
+    await lab.setViewportSize({ width, height });
+    const rows = await lab.evaluate(freedom, p.id), tight = rows.map(([id, row]) => [id, Object.entries(row).filter(([, v]) => v < 0.3).map(([k, v]) => `${k} ${Math.round(100 * v)} %`)]).filter(([, v]) => v.length);
+    console.log(`${p.title}（${shape}の画面）：動ける量が求めた量の 3 割に満たない操作：${tight.map(([id, v]) => `${id}（${v.join('、')}）`).join(' ') || 'なし'}`);
+    // 狭い所でも、8 つの操作のうち 7 つは動く
+    if (MOVED.includes(p.id)) for (const [id, v] of tight) expect.soft(v.length, `${id}（${shape}）：${v.join('、')}`).toBeLessThanOrEqual(1);
+  }
 });
 
 test('フリーモードの操作の向き：ドラッグで首振り、ホイールで挿入と引き抜き、右ドラッグで光学軸の回転', async ({ lab }) => {

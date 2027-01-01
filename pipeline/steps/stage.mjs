@@ -1,4 +1,5 @@
 // 中間データに手順ごとの状態と構造を加える枠組みと、術式に共通の作図（管の切離、クリップ、結紮、線）
+import { plant } from '../geometry/tree.mjs';
 import { add, at, blank, cap, clip, cross, dot, ease, len, loosen, merge, mix, orient, paint, pose, score, size, smooth, spin, sub, tighten, tube, unit, vertex } from './mesh.mjs';
 
 /** 作図の色（画面の値） */
@@ -29,16 +30,8 @@ export class Stage {
   }
   /** 点 eye から点 to への視線が最初に当たる点 p と、そこの法線 n（手前向き）を返す関数。list は shapes の返す値 */
   cast(list) {
-    const T = Float64Array.from(list.flatMap(({ pos, idx }) => { const o = []; for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]].map((v) => at(pos, v)); o.push(...a, ...sub(b, a), ...sub(c, a)); } return o; })), own = list.flatMap((m, k) => Array.from({ length: m.idx.length / 3 }, (_, i) => [k, 3 * i]));
-    return (eye, to) => {
-      const [dx, dy, dz] = unit(sub(to, eye)), [ex, ey, ez] = eye; let far = Infinity, hit = -1, S = 0, R = 0;
-      for (let i = 0, t = 0; i < T.length; i += 9, t++) {
-        const ux = T[i + 3], uy = T[i + 4], uz = T[i + 5], vx = T[i + 6], vy = T[i + 7], vz = T[i + 8], hx = dy * vz - dz * vy, hy = dz * vx - dx * vz, hz = dx * vy - dy * vx, q = ux * hx + uy * hy + uz * hz; if (q > -1e-12 && q < 1e-12) continue;
-        const wx = ex - T[i], wy = ey - T[i + 1], wz = ez - T[i + 2], s = (wx * hx + wy * hy + wz * hz) / q; if (s < 0 || s > 1) continue; const gx = wy * uz - wz * uy, gy = wz * ux - wx * uz, gz = wx * uy - wy * ux, r = (dx * gx + dy * gy + dz * gz) / q; if (r < 0 || s + r > 1) continue;
-        const d = (vx * gx + vy * gy + vz * gz) / q; if (d > 0.05 && d < far) { far = d; hit = t; S = s; R = r; }
-      }
-      if (hit < 0) return null; const [k, i] = own[hit], { idx, nrm } = list[k], [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]].map((v) => at(nrm, v)), n = unit(add(add(a, sub(b, a), S), sub(c, a), R)), d = [dx, dy, dz]; return { p: add(eye, d, far), n: dot(n, d) > 0 ? n.map((x) => -x) : n };
-    };
+    const { tree, slope } = plant(list);
+    return (eye, to) => { const d = unit(sub(to, eye)); if (!tree.ray(...eye, ...d)) return null; const n = slope(); return { p: add(eye, d, tree.d), n: dot(n, d) > 0 ? n.map((x) => -x) : n }; };
   }
 }
 
@@ -141,8 +134,8 @@ export function ridge(way, skin, { wide = 0.7, high = 0.13 } = {}) {
 /** 連続縫合の糸。trail の返す値に沿って、step cm ごとに合わせ目を斜めにまたぐ。over：縫う面の断面の高さ（合わせ目からの距離 → cm）。渡すと、糸をその面に沿わせる */
 export function running(way, { step = 0.8, reach = 0.27, high = 0.21, thick = 0.035, color = COLOR.thread, over } = {}) {
   const gap = len(sub(way[1].p, way[0].p)), jump = step / gap, list = [], side = ({ n, d }) => unit(cross(n, d)), pt = (i, x, y) => { const k = Math.max(0, Math.min(way.length - 1.001, i)), a = way[Math.floor(k)], b = way[Math.floor(k) + 1], c = { p: mix(a.p, b.p, k % 1), n: unit(mix(a.n, b.n, k % 1)), d: a.d }; return add(add(c.p, side(c), x), c.n, y); };
-  for (let i = jump * 0.5; i < way.length - jump * 0.4; i += jump) list.push(tube(over ? Array.from({ length: 11 }, (_, k) => { const t = k / 5 - 1; return pt(i + 0.28 * jump * t, reach * t, Math.max(over(reach * t), over(0) + 0.35 * thick) + (Math.abs(t) === 1 ? -0.06 : 0.6 * thick)); }) : smooth([pt(i - 0.28 * jump, -reach, -0.02), pt(i - 0.2 * jump, -reach * 0.75, high * 0.6), pt(i, 0, high), pt(i + 0.2 * jump, reach * 0.75, high * 0.6), pt(i + 0.28 * jump, reach, -0.02)], 1), thick, color, { sides: 6 }));
-  const m = merge(...list); m.uv = null; return m;
+  for (let i = jump * 0.5; i < way.length - jump * 0.4; i += jump) list.push(tube(over ? Array.from({ length: 13 }, (_, k) => { const t = k / 6 - 1, w = ease(0.5, 1, Math.abs(t)); return pt(i + 0.3 * jump * t, reach * t, over(reach * t) + thick * (1.15 - 0.35 * t * t) - (0.045 + 2.2 * thick) * w * w); }) : smooth([pt(i - 0.28 * jump, -reach, -0.02), pt(i - 0.2 * jump, -reach * 0.75, high * 0.6), pt(i, 0, high), pt(i + 0.2 * jump, reach * 0.75, high * 0.6), pt(i + 0.28 * jump, reach, -0.02)], 1), thick, color, { sides: 6 }));
+  const m = merge(...list); m.uv = null; m.each = size(list[0]); return m; // each：1 針ごとの頂点の数
 }
 
 /** 布を止めるらせん形のタック。o：点、n：面の法線、d：面の上の向き */

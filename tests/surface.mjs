@@ -1,7 +1,8 @@
 // 見えている面の検査。手順の状態は、V20 の術式ガイドの全視点（geometry/viewpoints.json）と、その手順の規定視野から、遷移の途中だけで使う状態は、
 // その瞬間の規定の視野から、スマートフォンと PC の画面の大きさで描き、次の 3 つを数える。
 //   裏返り：閉じた形の同じ面の中で、三角形の向きが少数派になっている画素（薄い膜の表と裏が入れ替わって、まだらになった所）
-//   刺さり合い：重なった膜どうし（腹壁・後腹膜・骨盤の腹膜・開いた面）が、縁でない所で前後に入れ替わる境目の長さ
+//   刺さり合い：重なった膜どうし（腹壁・後腹膜・骨盤の腹膜・開いた面）が、縁でない所で前後に入れ替わる境目の長さ。
+//     1 枚の膜の表と裏をなす 2 つの面どうしは数えない。その裏の面は、剥離の前線で壁と 1 本の線で接するので、壁との境目は、島になって散った所だけを数える
 //   輪郭の角：輪郭の折れ線の角のうち、なめらかな曲線から 4 画素（実画素）以上ずれるもの
 // 器具は、角のある部品を組み合わせた形なので、裏返りと輪郭の角の対象から除く。
 // 使い方：node tests/surface.mjs [術式 …]
@@ -11,7 +12,7 @@ import { SCREENS, raster } from '../pipeline/geometry/raster.mjs';
 import { unpack } from '../src/scene/codec.ts';
 import { STRUCTURES } from '../src/generated/structures.ts';
 import { PROCEDURES } from '../src/procedures/index.ts';
-import { Path, sightline } from '../src/scene/scope.ts';
+import { route, sightline } from '../src/scene/scope.ts';
 
 const ROOT = path.join(import.meta.dirname, '..'), VIEWS = JSON.parse(fs.readFileSync(path.join(ROOT, 'geometry/viewpoints.json'), 'utf8')), only = process.argv.slice(2);
 const SHEET = /^(abdominalWall|retroperitoneum|pelvis|pelvisOpen)$/, CORNER = 4;
@@ -36,6 +37,22 @@ function survey(m) {
   return { m, id: m.head.id, idx, edges, organ, closed: organ && open.length <= 0.002 * edges.length, rim: Uint8Array.from({ length: T }, (_, t) => +[0, 1, 2].some((k) => onRim.has(idx[3 * t + k]))) };
 }
 
+/** 島とみなす大きさの上限（画面に占める割合。PC の画面で 17 画素四方にあたる） */
+const ISLAND = 0.0003;
+/** 1 枚の膜の表と裏をなす面の組（同じ構造で、頂点と三角形の数が同じもの）。面ごとに、相手の番号（なければ −1） */
+const twins = (here) => here.map(({ m, id, idx }, i) => here.findIndex((o, j) => j !== i && o.id === id && o.m.head.v === m.head.v && o.idx.length === idx.length));
+/** 同じ面が続く範囲の大きさ（画素ごと） */
+function patches(of, W) {
+  const size = new Int32Array(of.length), stack = [];
+  for (let s = 0; s < of.length; s++) {
+    if (size[s] || of[s] < 0) continue;
+    const list = [s]; stack.push(s); size[s] = -1;
+    while (stack.length) { const k = stack.pop(); for (const j of [k % W ? k - 1 : -1, k % W < W - 1 ? k + 1 : -1, k - W, k + W]) if (j >= 0 && j < of.length && !size[j] && of[j] === of[s]) { size[j] = -1; list.push(j); stack.push(j); } }
+    for (const k of list) size[k] = list.length;
+  }
+  return size;
+}
+
 /** 画面の上での三角形の向き（奥行きの負の側は数えない） */
 const turn = (Q, idx, t) => { const [a, b, c] = [0, 1, 2].map((k) => 3 * idx[3 * t + k]); return Q[a + 2] < 0.05 || Q[b + 2] < 0.05 || Q[c + 2] < 0.05 ? 0 : Math.sign((Q[b] - Q[a]) * (Q[c + 1] - Q[a + 1]) - (Q[c] - Q[a]) * (Q[b + 1] - Q[a + 1])); };
 
@@ -55,7 +72,7 @@ function corners({ idx, edges }, Q, Z, { W, H, density }) {
 
 /** 術式 id の状態 state を、画面 screen で調べる視点 */
 function viewsOf(id, state, { W, H }) {
-  const { steps, moves, intro } = PROCEDURES.find((p) => p.id === id), course = new Path([intro.pose, ...steps.map((s) => (H > W ? s.tall : undefined) ?? s.pose)]);
+  const p = PROCEDURES.find((q) => q.id === id), { steps, moves } = p, course = route(p, H > W);
   const at = [...steps.flatMap((s, k) => (s.state === state ? k : [])), ...moves.flatMap((m, k) => (m.keys ?? []).flatMap((q) => (q.state === state ? k + q.s : [])))], own = at.map((u) => { const { eye, view } = sightline(course.pose(u + 1)); return { name: `位置 ${u.toFixed(2)}`, eye: eye.toArray(), dir: view.toArray() }; });
   return [...(steps.some((s) => s.state === state) ? VIEWS[id].map((v, i) => ({ ...v, name: `視点 ${i}` })) : []), ...own];
 }
@@ -64,15 +81,16 @@ for (const f of fs.readdirSync(path.join(ROOT, 'packs'))) {
   const file = JSON.parse(fs.readFileSync(path.join(ROOT, 'packs', f), 'utf8')); if (only.length && !only.includes(file.id)) continue;
   const all = (await unpack(file)).filter((m) => !m.head.deep).map(survey), back = new Map(), cross = { most: 0, where: '' }, corner = { count: 0, most: 0, where: '' };
   for (const [si, state] of file.states.entries()) {
-    const here = all.filter(({ m }) => m.head.of[si] >= 0), items = here.map(({ m, idx }) => { const p = m.position[m.head.of[si]]; return { idx, P: Float32Array.from({ length: 3 * m.head.v }, (_, i) => p[4 * Math.floor(i / 3) + (i % 3)] * file.step) }; });
+    const here = all.filter(({ m }) => m.head.of[si] >= 0), kin = twins(here), items = here.map(({ m, idx }) => { const p = m.position[m.head.of[si]]; return { idx, P: Float32Array.from({ length: 3 * m.head.v }, (_, i) => p[4 * Math.floor(i / 3) + (i % 3)] * file.step) }; });
     for (const screen of SCREENS) for (const view of viewsOf(file.id, state, screen)) {
-      const { W, H } = screen, { at, Z, of, tri } = raster(items, view, screen), where = `${state}、${view.name}、${screen.name}`, sides = here.map(() => [0, 0]); let border = 0;
+      const { W, H } = screen, { at, Z, of, tri } = raster(items, view, screen), where = `${state}、${view.name}、${screen.name}`, sides = here.map(() => [0, 0]), touch = []; let border = 0; // touch：膜の裏と壁の境目
       for (let k = 0; k < of.length; k++) {
         if (of[k] < 0) continue; const s = here[of[k]];
         if (s.closed) sides[of[k]][+(turn(at[of[k]], s.idx, tri[k]) > 0)]++;
         if (!SHEET.test(s.id) || s.rim[tri[k]]) continue;
-        for (const j of [...(k % W < W - 1 ? [k + 1] : []), ...(k + W < W * H ? [k + W] : [])]) { const o = of[j] < 0 || of[j] === of[k] ? null : here[of[j]]; if (o && SHEET.test(o.id) && !o.rim[tri[j]] && Math.abs(Z[k] - Z[j]) < 0.05) border++; }
+        for (const j of [...(k % W < W - 1 ? [k + 1] : []), ...(k + W < W * H ? [k + W] : [])]) { const o = of[j] < 0 || of[j] === of[k] ? null : here[of[j]]; if (!o || !SHEET.test(o.id) || o.rim[tri[j]] || Math.abs(Z[k] - Z[j]) >= 0.05 || kin[of[k]] === of[j]) continue; if (s.id !== o.id && (kin[of[k]] >= 0 || kin[of[j]] >= 0)) touch.push(k, j); else border++; }
       }
+      if (touch.length) { const area = patches(of, W); for (let q = 0; q < touch.length; q += 2) if (Math.min(area[touch[q]], area[touch[q + 1]]) < ISLAND * W * H) border++; }
       here.forEach(({ id }, i) => { const [a, b] = sides[i], n = back.get(id) ?? { seen: 0, turned: 0 }; back.set(id, n); n.seen += a + b; n.turned += Math.min(a, b); });
       if (border > cross.most) Object.assign(cross, { most: border, where });
       here.forEach((s, i) => { if (!s.organ) return; for (const { off, x, y } of corners(s, at[i], Z, screen)) { corner.count++; if (off > corner.most) Object.assign(corner, { most: off, where: `${s.id}、${where}、${x}, ${y}` }); } });

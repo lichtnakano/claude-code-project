@@ -13,13 +13,13 @@ export const chole: Procedure = {
   steps: [
     {
       id: 'field', title: '体位と術野の展開', state: 'base', focus: ['gallbladder'],
-      pose: { yaw: -20.3, pitch: 20.5, depth: 5, spin: 0 }, tall: { yaw: -32, pitch: 10, depth: 6, spin: 0 },
+      pose: { yaw: -20.3, pitch: 20.5, depth: 5, spin: 0 }, tall: { yaw: -32, pitch: 13, depth: 6, spin: 0 },
       tools: [{ port: 'AAL', tool: 'grasper', at: [-6.3, 8.9, -7.6], open: 36, roll: 60 }],
       labels: ['gallbladder', 'liver', 'omentum', 'stomach'], sources: ['10.1002/jhbp.517', '10.1016/j.sopen.2022.08.003'],
     },
     {
       id: 'fundus', title: '胆嚢底部の挙上', state: 'lift', focus: ['gallbladder'],
-      pose: { yaw: -27.6, pitch: 9.7, depth: 6.1, spin: 8 },
+      pose: { yaw: -28, pitch: 12, depth: 7, spin: 30 }, tall: { yaw: -28, pitch: 14, depth: 7, spin: 20 },
       tools: [{ port: 'AAL', tool: 'grasper', on: 'gallbladder', at: [-6, 10.5, -12], grip: 0.45, open: 9, roll: 60 }],
       labels: ['gallbladder', 'liver', 'hepatoduodenalLig', 'omentum'], sources: ['10.1002/jhbp.517', '10.1016/j.sopen.2022.08.003'],
     },

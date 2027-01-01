@@ -104,7 +104,7 @@ export function tube(path, r, color, { sides = 8, closed = false } = {}) {
   if (closed) { const first = rows[0]; rows.push(first); } rows.slice(1).forEach((b, i) => { const a = rows[i]; for (let k = 0; k < sides; k++) m.idx.push(a[k], b[k], b[k + 1], a[k], b[k + 1], a[k + 1]); });
   return orient(m);
 }
-/** 開いた縁の粗い所を、縁に沿った曲線の上に頂点を加えて細かくする。点 o（形 shape での位置）から r cm の範囲で、辺を 4 つに分ける */
+/** 開いた縁の粗い所を、縁に沿った曲線の上に頂点を加えて細かくする。点 o（形 shape での位置）から r cm の範囲で、辺を 4 つに分ける。o を省けば、両端の tag が 0.5 より大きい辺を分ける */
 export function hem(m, o, r, shape = 0) {
   let q = m;
   for (let round = 0; round < 2; round++) {
@@ -113,7 +113,7 @@ export function hem(m, o, r, shape = 0) {
     const rim = [...open.values()].filter(Boolean); for (const [a, b] of rim) { next.set(at0(a), b); prev.set(at0(b), a); }
     q = { ...q, idx: I.slice(), P: q.P.map((p) => p.slice()), C: q.C.map((c) => c.slice()), N: q.N.slice(), part: q.part?.slice(), blend: q.blend?.slice(), tag: q.tag?.slice(), uv: q.uv?.slice() }; const done = new Set();
     for (const [a, b, i] of rim) {
-      const w = prev.get(at0(a)), z = next.get(at0(b)), t = i - (i % 3); if (w === undefined || z === undefined || done.has(t) || [a, b].some((v) => len(sub(at(q.P[shape], v), o)) > r)) continue; done.add(t);
+      const w = prev.get(at0(a)), z = next.get(at0(b)), t = i - (i % 3); if (w === undefined || z === undefined || done.has(t) || [a, b].some((v) => (o ? len(sub(at(q.P[shape], v), o)) > r : q.tag[v] <= 0.5))) continue; done.add(t);
       const half = between(q, a, b, 0.5), v = vertex(q, { ...half, p: q.P.map((P, k) => half.p[k].map((x, c) => (9 * x) / 8 - (P[3 * w + c] + P[3 * z + c]) / 16)) }), c = I[t + ((i + 2) % 3)]; q.idx[t] = a; q.idx[t + 1] = v; q.idx[t + 2] = c; q.idx.push(v, b, c);
     }
   }

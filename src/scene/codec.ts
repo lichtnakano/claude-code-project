@@ -32,6 +32,8 @@ export interface MeshHeader {
   blend?: 1;
   /** 展開図の座標をもたない（器具と領域。テクスチャを貼らない） */
   plain?: 1;
+  /** 明るさだけでなく、色合いも形ごとに変わる（剥離した腹膜から、腹膜越しに見えていた血管の色が消えるなど） */
+  tint?: 1;
 }
 
 export interface PackFile {
@@ -173,13 +175,14 @@ function decodeMesh(head: MeshHeader, S: Record<StreamName, Reader>, scale: numb
   const g = areaNormals(index, base, n);
   for (let i = 0; i < n; i++) { const [u, v] = octEncode(g[3 * i]!, g[3 * i + 1]!, g[3 * i + 2]!), q = octDecode(((u + S.n.u8()) << 24) >> 24, ((v + S.n.u8()) << 24) >> 24); for (let k = 0; k < 3; k++) normal[4 * i + k] = Math.round(q[k]! * 127); }
   for (const [k, r] of [S.cY, S.cA, S.cB].entries()) for (let i = 0; i < n; i++) code[k]![i] = mean(code[k]!, 1, pred, i, 0) + r.u8();
-  const paint = (y: Uint8Array): void => { const out = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const c = rgbFromCode(y[i]!, code[1]![i]!, code[2]![i]!); for (let k = 0; k < 3; k++) out[4 * i + k] = Math.round(c[k]!); } color.push(out); };
+  const paint = (y: Uint8Array, a = code[1]!, b = code[2]!): void => { const out = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const c = rgbFromCode(y[i]!, a[i]!, b[i]!); for (let k = 0; k < 3; k++) out[4 * i + k] = Math.round(c[k]!); } color.push(out); };
+  /** 基準の形の値 from からの差で入っている、形ごとの色の値 */
+  const shift = (from: Uint8Array): Uint8Array<ArrayBuffer> => { const d = new Uint8Array(n); for (let i = 0; i < n; i++) d[i] = mean(d, 1, pred, i, 0) + S.dY.u8(); return d.map((v, i) => from[i]! + v - ZERO); };
   paint(code[0]!);
   for (let q = 1; q < s; q++) {
-    const d = new Int16Array(n * 3), p = new Int16Array(n * 4), y = new Uint8Array(n);
+    const d = new Int16Array(n * 3), p = new Int16Array(n * 4);
     for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { d[3 * i + k] = mean(d, 3, pred, i, k) + unzig(S.dLo.u8() | (S.dHi.u8() << 8)); p[4 * i + k] = base[4 * i + k]! + d[3 * i + k]!; }
-    for (let i = 0; i < n; i++) y[i] = mean(y, 1, pred, i, 0) + S.dY.u8();
-    position.push(p); paint(y.map((v, i) => code[0]![i]! + v - ZERO));
+    position.push(p); paint(shift(code[0]!), ...(head.tint ? [shift(code[1]!), shift(code[2]!)] : []));
   }
   if (head.blend) { const b = new Uint8Array(n); for (let i = 0; i < n; i++) { b[i] = mean(b, 1, pred, i, 0) + S.b.u8(); for (const c of color) c[4 * i + 3] = b[i]!; } }
   let part: Uint8Array | null = null; if (head.parts) { part = new Uint8Array(n); for (let i = 0; i < n; i++) { const a = pred[3 * i]!; part[i] = (a < 0 ? 0 : part[a]!) ^ S.k.u8(); } }

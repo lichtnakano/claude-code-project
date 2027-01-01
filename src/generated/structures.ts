@@ -246,5 +246,7 @@ export const LANDMARKS = {
   appendixTip: '虫垂先端',
   appendixStump: '虫垂断端',
   terminalIleum: '回腸末端',
+  herniaOrifice: 'ヘルニア門',
+  iliopubicLine: '腸恥靱帯',
 } as const;
 export type LandmarkId = keyof typeof LANDMARKS;

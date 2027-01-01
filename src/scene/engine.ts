@@ -9,7 +9,7 @@ import { GRIP, GRIPS, newLight, SCREEN_LAYER } from './material.ts';
 import { loadModel, type Model, type Moment } from './pack.ts';
 import { Probe } from './probe.ts';
 import { Rig } from './rig.ts';
-import { Path, Scope, sightline, UMBILICUS, type Room } from './scope.ts';
+import { Path, route, Scope, sightline, UMBILICUS, type Room } from './scope.ts';
 import { Sight, type Field } from './sight.ts';
 import { textureSize } from './textures.ts';
 
@@ -247,8 +247,8 @@ export class Engine {
 
   /** 規定の視野の経路。画面の向きに合わせて選ぶ */
   private route(): void {
-    const c = this.renderer.domElement, tall = c.clientHeight > c.clientWidth, { intro, steps } = this.procedure!;
-    this.path = new Path([intro.pose, ...steps.map((s) => (tall ? s.tall : undefined) ?? s.pose)]);
+    const c = this.renderer.domElement;
+    this.path = route(this.procedure!, c.clientHeight > c.clientWidth);
   }
 
   /** いまの位置での、規定の姿勢 */

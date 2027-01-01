@@ -107,7 +107,7 @@ for (const [id, ja, tissue, group, lift = 0] of [
 export const STRUCTURES = rows;
 
 /** 名札で指す目印。形のある構造ではなく、面の上の 1 点 */
-export const LANDMARKS = { calotTriangle: 'Calot三角', rouviereSulcus: 'Rouvière溝', segment4Base: 'S4 基部', cysticPlate: '胆嚢板', appendixBase: '虫垂根部', appendixTip: '虫垂先端', appendixStump: '虫垂断端', terminalIleum: '回腸末端' };
+export const LANDMARKS = { calotTriangle: 'Calot三角', rouviereSulcus: 'Rouvière溝', segment4Base: 'S4 基部', cysticPlate: '胆嚢板', appendixBase: '虫垂根部', appendixTip: '虫垂先端', appendixStump: '虫垂断端', terminalIleum: '回腸末端', herniaOrifice: 'ヘルニア門', iliopubicLine: '腸恥靱帯' };
 
 /** 骨盤の面（pelvis・pelvisOpen）の部分：V20 の標識 → 識別子、日本語名。1 枚の面の頂点に付いた標識で区別する */
 export const PARTS = {};
@@ -141,6 +141,8 @@ export const GRAIN = {
 /** 血管のほかに、長軸をテクスチャの横方向に合わせる構造（管と、縦走する筋） */
 export const LONG = new Set(['taeniaLibera', 'taeniaOmental', 'taeniaMesocolic', 'ureterL', 'ureterR', 'vasL', 'vasR', 'cysticDuct', 'commonHepaticDuct', 'commonBileDuct', 'inguinalLigL', 'inguinalLigR']);
 
+/** 領域を塗る色（sRGB）。下にある筋より暗い色にして、領域の上を走る白い神経や精管が見分けられるようにする */
+export const ZONE = { zoneDoom: [150, 24, 40], zonePain: [52, 48, 140], zoneHesselbach: [10, 110, 110] };
 /** 色の補正。V20 の色が実写と離れていた構造（内鼠径輪は黒く抜けて見えていた）を、ここに書いた色（画面の値、中央値）へ寄せる。4 つ目の値は、残す明暗の割合。血管は、静脈の青みと動脈の黄みを弱める割合で書く */
 export const TONE = { uterus: [206, 134, 124], cervix: [207, 148, 134], tubeL: [203, 134, 122], tubeR: [203, 134, 122], ovaryL: [214, 190, 174], ovaryR: [214, 190, 174], deepRing: [118, 68, 56, 0.3] };
 export const VEIN = [1.34, 0.97, 0.9], ARTERY = [0.98, 1.04, 1.24];

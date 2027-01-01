@@ -9,7 +9,7 @@ export const STEP = 0.005;
 
 /**
  * 中間データ：{ id, states, parts, landmarks, meshes }。
- * meshes の要素は { id, of, deep, parts, also, blend, plain, out }。out は整数の列（index、position（形ごと）、normal、color（形ごと）、part、blend、uv）で、頂点は三角形の並びに初めて現れる順に並ぶ
+ * meshes の要素は { id, of, deep, parts, also, blend, plain, tint, out }。out は整数の列（index、position（形ごと）、normal、color（形ごと）、part、blend、uv）で、頂点は三角形の並びに初めて現れる順に並ぶ
  */
 export const stash = (base) => { fs.mkdirSync(CACHE, { recursive: true }); fs.writeFileSync(path.join(CACHE, `${base.id}.bin`), serialize(base)); };
 export const unstash = (proc) => deserialize(fs.readFileSync(path.join(CACHE, `${proc}.bin`)));
@@ -35,9 +35,9 @@ function compare(m, o) {
 
 /** 圧縮して packs に書き出し、読み直して元の値と比べる */
 export async function assemble(base) {
-  const S = streams(), meshes = base.meshes.map(({ out, id, of, deep, parts, also, blend, plain }) => {
-    encodeMesh(out, S, STEP);
-    return { id, v: out.position[0].length / 3, t: out.index.length / 3, s: out.position.length, of, ...(deep ? { deep: 1 } : {}), ...(parts ? { parts: 1, also } : {}), ...(blend ? { blend: 1 } : {}), ...(plain ? { plain: 1 } : {}) };
+  const S = streams(), meshes = base.meshes.map(({ out, id, of, deep, parts, also, blend, plain, tint }) => {
+    encodeMesh(out, S, STEP, tint);
+    return { id, v: out.position[0].length / 3, t: out.index.length / 3, s: out.position.length, of, ...(deep ? { deep: 1 } : {}), ...(parts ? { parts: 1, also } : {}), ...(blend ? { blend: 1 } : {}), ...(plain ? { plain: 1 } : {}), ...(tint ? { tint: 1 } : {}) };
   });
   const z = finish(S), text = JSON.stringify({ version: 1, id: base.id, states: base.states, step: STEP, parts: base.parts, meshes, landmarks: base.landmarks, sizes: z.sizes, data: z.data });
   const checks = (await unpack(JSON.parse(text))).map((m, i) => compare(m, base.meshes[i].out));

@@ -99,12 +99,17 @@ export interface Key {
   tools?: readonly Hold[];
   /** トロッカーの中へ引き抜いておくポート */
   out?: readonly PortId[];
+  /** この場面では止まらず、次に書いた場面まで続けて動く器具のポート */
+  pass?: readonly PortId[];
   /** 前の場面からここまでのうち、組織が動きはじめる所（0〜1） */
   from?: number;
 }
 
+/** 遷移の途中で鏡筒が通る所。s は遷移の中での進み（0〜1）。鉗子を入れ直すときなどに、鏡筒をいったん引く。書いた値だけが、ここを通る */
+export type Way = { s: number } & Partial<Pose>;
+
 /** 手順 k から k + 1 への動き。time は標準の時間（秒）、from は最後の場面から次の手順までのうち、組織が動きはじめる所（0〜1） */
-export interface Move { time: number; from?: number; keys?: readonly Key[] }
+export interface Move { time: number; from?: number; keys?: readonly Key[]; way?: readonly Way[] }
 
 export interface Procedure {
   id: ProcedureId;

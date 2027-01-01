@@ -288,7 +288,8 @@ const faceOf = (p: Part, look: Look): Face | null => (has(look.hide, p.id) || (p
 function veilOf(p: Part, look: Look): Veil {
   let veil = p.veils.get(look);
   if (!veil) {
-    const n = p.source.head.v, { name } = p.mark!, glow = soften(p.source, (v) => has(look.focus, name(v))), gone = soften(p.source, (v) => has(look.hide, name(v)));
+    const n = p.source.head.v, { name } = p.mark!, glow = new Float32Array(n), gone = soften(p.source, (v) => has(look.hide, name(v)));
+    for (const id of look.focus ?? []) soften(p.source, (v) => name(v) === id).forEach((g, v) => { glow[v] = Math.max(glow[v]!, g); });      // 構造ごとに囲む。近くに並ぶ構造をまとめてならすと、間の細い帯で線が乱れる
     veil = { glow: Uint8Array.from(glow, (g) => Math.round(255 * g)), alpha: Uint8Array.from({ length: n }, (_, v) => Math.round(255 * (has(look.ghost, name(v)) ? GHOST : 1) * Math.max(0, Math.min(1, 2.5 - 4 * gone[v]!)))), clear: false };      // 消した部分の縁は、狭い幅で薄くなる
     veil.clear = veil.alpha.some((a) => a < 255);
     p.veils.set(look, veil);
@@ -301,10 +302,10 @@ function soften(m: DecodedMesh, marked: (v: number) => boolean): Float32Array {
   const n = m.head.v, twin = twins(m.position[0]!, n), I = m.index;
   let q = Float32Array.from({ length: n }, (_, v) => (marked(v) ? 1 : 0));
   if (!q.includes(1)) return q;
-  for (let round = 0; round < 6; round++) {
+  const P = m.position[0]!, weight = Float32Array.from(I, (a, i) => { const b = I[i % 3 === 2 ? i - 2 : i + 1]!; return 1 / (0.03 + Math.hypot(P[4 * a]! - P[4 * b]!, P[4 * a + 1]! - P[4 * b + 1]!, P[4 * a + 2]! - P[4 * b + 2]!) * 0.005) ** 2; });
+  for (let round = 0; round < 10; round++) {
     const sum = new Float32Array(n), count = new Float32Array(n);
-    for (let v = 0; v < n; v++) if (twin[v] === v) { sum[v] = 2 * q[v]!; count[v] = 2; }
-    for (let i = 0; i < I.length; i++) { const a = twin[I[i]!]!, b = twin[I[i % 3 === 2 ? i - 2 : i + 1]!]!; sum[a]! += q[b]!; sum[b]! += q[a]!; count[a]!++; count[b]!++; }
+    for (let i = 0; i < I.length; i++) { const a = twin[I[i]!]!, b = twin[I[i % 3 === 2 ? i - 2 : i + 1]!]!, w = weight[i]!; sum[a]! += w * (q[b]! + 0.2 * q[a]!); sum[b]! += w * (q[a]! + 0.2 * q[b]!); count[a]! += 1.2 * w; count[b]! += 1.2 * w; }
     q = q.map((_, v) => sum[twin[v]!]! / count[twin[v]!]!);
   }
   return q;
@@ -354,7 +355,7 @@ interface Kit {
 }
 
 function build(m: DecodedMesh, { step, parts, names, tissues, light, held: grasped, maskOf, levelOf, uPass, materials }: Kit): Part {
-  const id = m.head.id as StructureId, info: StructureInfo = STRUCTURES[id], kind = info.tissue, lift = info.lift ?? (kind === 'zone' ? 0.1 : 0), marked = m.part !== null;
+  const id = m.head.id as StructureId, info: StructureInfo = STRUCTURES[id], kind = info.tissue, lift = info.lift ?? (kind === 'zone' ? 0.02 : 0), marked = m.part !== null;
   const held = grasped.has(id) ? { value: new Array<number>(GRIPS).fill(0) } : null, plan: Build = { lift, wall: PIERCED.includes(id), marked, held };
   const sections = divide(m, parts, kind);
   if (sections.length > 1) markBorders(m, sections);
@@ -371,7 +372,7 @@ function build(m: DecodedMesh, { step, parts, names, tissues, light, held: grasp
     return surfaceMaterial({
       kind: section.kind, tissue: isTissue(section.kind) ? tissues.get(section.kind) : undefined, second: m.head.blend ? tissues.get('fat') : undefined, brightness: levelOf(m, section),
       hue: kind === 'muscle' && lift ? 0.92 : marked && section.kind === 'serosa' ? 0.5 : undefined, wet: id === 'gallbladderBed' ? 0.9 : undefined, light, tone, ...plan,      // 胆嚢床は、凝固しながら剥離した面なので、ほかの剥離層より乾いている
-      around: border && sections.length > 1 && section.kind !== 'peritoneum' ? { tissue: border, brightness: levelOf(m, sections.find((q) => q.kind === 'peritoneum') ?? section) } : undefined,
+      around: border && sections.length > 1 && section.kind !== 'peritoneum' ? { tissue: border, brightness: levelOf(m, sections.find((q) => q.kind === 'peritoneum') ?? sections[0]!) } : undefined,
     });
   }), look = traceMaterial(plan, light, seen), masks: Part['masks'] = [maskOf({ ...plan, marked: false }, false), maskOf(plan, true)];
   materials.push(...own, look);
